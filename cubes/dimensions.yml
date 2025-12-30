@@ -1,0 +1,683 @@
+cubes:
+  # =============================================================
+  # COMPANY & ORGANIZATIONAL DIMENSIONS
+  # =============================================================
+
+  - name: company_code
+    title: Company Code
+    description: Company code dimension with fiscal settings
+    sql_table: fi_gold.dim_company_code
+
+    dimensions:
+      - name: company_code_key
+        title: Company Key
+        sql: company_code_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: company_code
+        title: Company Code
+        sql: company_code
+        type: string
+        description: SAP company code (BUKRS)
+
+      - name: company_name
+        title: Company Name
+        sql: company_name
+        type: string
+
+      - name: country_code
+        title: Country
+        sql: country_code
+        type: string
+
+      - name: currency
+        title: Local Currency
+        sql: currency
+        type: string
+
+      - name: chart_of_accounts
+        title: Chart of Accounts
+        sql: chart_of_accounts
+        type: string
+
+      - name: fiscal_year_variant
+        title: Fiscal Year Variant
+        sql: fiscal_year_variant
+        type: string
+
+  # =============================================================
+  # FISCAL PERIOD DIMENSION
+  # =============================================================
+
+  - name: fiscal_period
+    title: Fiscal Period
+    description: Fiscal calendar periods with open/closed status
+    sql_table: fi_gold.dim_fiscal_period
+
+    dimensions:
+      - name: fiscal_period_key
+        title: Period Key
+        sql: fiscal_period_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: fiscal_year
+        title: Fiscal Year
+        sql: fiscal_year
+        type: number
+
+      - name: fiscal_period_num
+        title: Period
+        sql: fiscal_period
+        type: number
+
+      - name: period_name
+        title: Period Name
+        sql: period_name
+        type: string
+
+      - name: quarter
+        title: Quarter
+        sql: quarter
+        type: string
+
+      - name: half_year
+        title: Half Year
+        sql: half_year
+        type: string
+
+      - name: period_start_date
+        title: Period Start
+        sql: period_start_date
+        type: time
+
+      - name: period_end_date
+        title: Period End
+        sql: period_end_date
+        type: time
+
+      - name: is_current_period
+        title: Is Current Period
+        sql: is_current_period
+        type: boolean
+
+      - name: is_closing_period
+        title: Is Closing Period
+        sql: is_closing_period
+        type: boolean
+
+      - name: is_open
+        title: Is Open for Posting
+        sql: is_open
+        type: boolean
+
+  # =============================================================
+  # GL ACCOUNT (CHART OF ACCOUNTS) DIMENSION
+  # =============================================================
+
+  - name: gl_account
+    title: GL Account
+    description: General ledger chart of accounts with FS hierarchy
+    sql_table: fi_gold.dim_gl_account
+
+    dimensions:
+      - name: gl_account_key
+        title: GL Account Key
+        sql: gl_account_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: gl_account
+        title: GL Account
+        sql: gl_account
+        type: string
+        description: GL account number
+
+      - name: gl_account_name
+        title: Account Name
+        sql: gl_account_name
+        type: string
+
+      - name: account_type
+        title: Account Type
+        sql: account_type
+        type: string
+        description: Asset/Liability/Equity/Revenue/Expense
+
+      - name: account_group
+        title: Account Group
+        sql: account_group
+        type: string
+
+      - name: fs_item
+        title: FS Item
+        sql: fs_item
+        type: string
+        description: Financial statement line item
+
+      - name: fs_hierarchy_l1
+        title: FS Level 1
+        sql: fs_item_hierarchy_l1
+        type: string
+
+      - name: fs_hierarchy_l2
+        title: FS Level 2
+        sql: fs_item_hierarchy_l2
+        type: string
+
+      - name: fs_hierarchy_l3
+        title: FS Level 3
+        sql: fs_item_hierarchy_l3
+        type: string
+
+      - name: is_balance_sheet
+        title: Is Balance Sheet
+        sql: is_balance_sheet
+        type: boolean
+
+      - name: is_pl_account
+        title: Is P&L Account
+        sql: is_pl_account
+        type: boolean
+
+      - name: is_reconciliation
+        title: Is Reconciliation Account
+        sql: is_reconciliation
+        type: boolean
+
+      - name: reconciliation_type
+        title: Reconciliation Type
+        sql: reconciliation_type
+        type: string
+        description: Customer/Vendor/Asset
+
+  # =============================================================
+  # COST CENTER DIMENSION
+  # =============================================================
+
+  - name: cost_center
+    title: Cost Center
+    description: Cost center master with hierarchy
+    sql_table: fi_gold.dim_cost_center
+
+    dimensions:
+      - name: cost_center_key
+        title: Cost Center Key
+        sql: cost_center_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: cost_center
+        title: Cost Center
+        sql: cost_center
+        type: string
+
+      - name: cost_center_name
+        title: Cost Center Name
+        sql: cost_center_name
+        type: string
+
+      - name: controlling_area
+        title: Controlling Area
+        sql: controlling_area
+        type: string
+
+      - name: cost_center_category
+        title: Category
+        sql: cost_center_category
+        type: string
+
+      - name: hierarchy_l1
+        title: CC Hierarchy L1
+        sql: hierarchy_l1
+        type: string
+
+      - name: hierarchy_l2
+        title: CC Hierarchy L2
+        sql: hierarchy_l2
+        type: string
+
+      - name: hierarchy_l3
+        title: CC Hierarchy L3
+        sql: hierarchy_l3
+        type: string
+
+      - name: profit_center
+        title: Profit Center
+        sql: profit_center
+        type: string
+
+      - name: responsible_person
+        title: Responsible Person
+        sql: responsible_person
+        type: string
+
+  # =============================================================
+  # PROFIT CENTER DIMENSION
+  # =============================================================
+
+  - name: profit_center
+    title: Profit Center
+    description: Profit center master with hierarchy
+    sql_table: fi_gold.dim_profit_center
+
+    dimensions:
+      - name: profit_center_key
+        title: Profit Center Key
+        sql: profit_center_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: profit_center
+        title: Profit Center
+        sql: profit_center
+        type: string
+
+      - name: profit_center_name
+        title: Profit Center Name
+        sql: profit_center_name
+        type: string
+
+      - name: hierarchy_l1
+        title: PC Hierarchy L1
+        sql: hierarchy_l1
+        type: string
+
+      - name: hierarchy_l2
+        title: PC Hierarchy L2
+        sql: hierarchy_l2
+        type: string
+
+      - name: segment
+        title: Segment
+        sql: segment
+        type: string
+        description: Segment for segment reporting
+
+  # =============================================================
+  # CUSTOMER DIMENSION (AR)
+  # =============================================================
+
+  - name: customer
+    title: Customer
+    description: Customer master data for AR analysis
+    sql_table: fi_gold.dim_customer
+
+    dimensions:
+      - name: customer_key
+        title: Customer Key
+        sql: customer_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: customer_id
+        title: Customer Number
+        sql: customer_id
+        type: string
+        description: SAP customer number (KUNNR)
+
+      - name: customer_name
+        title: Customer Name
+        sql: customer_name
+        type: string
+
+      - name: country_code
+        title: Country Code
+        sql: country_code
+        type: string
+
+      - name: country_name
+        title: Country
+        sql: country_name
+        type: string
+
+      - name: region
+        title: Region
+        sql: region
+        type: string
+
+      - name: city
+        title: City
+        sql: city
+        type: string
+
+      - name: industry_code
+        title: Industry Code
+        sql: industry_code
+        type: string
+
+      - name: industry_name
+        title: Industry
+        sql: industry_name
+        type: string
+
+      - name: account_group
+        title: Account Group
+        sql: account_group
+        type: string
+
+      - name: payment_terms
+        title: Payment Terms
+        sql: payment_terms
+        type: string
+
+      - name: credit_limit
+        title: Credit Limit
+        sql: credit_limit
+        type: number
+        format: currency
+
+      - name: risk_category
+        title: Risk Category
+        sql: risk_category
+        type: string
+
+      - name: is_blocked
+        title: Is Blocked
+        sql: is_blocked
+        type: boolean
+
+  # =============================================================
+  # VENDOR DIMENSION (AP)
+  # =============================================================
+
+  - name: vendor
+    title: Vendor
+    description: Vendor master data for AP analysis
+    sql_table: fi_gold.dim_vendor
+
+    dimensions:
+      - name: vendor_key
+        title: Vendor Key
+        sql: vendor_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: vendor_id
+        title: Vendor Number
+        sql: vendor_id
+        type: string
+        description: SAP vendor number (LIFNR)
+
+      - name: vendor_name
+        title: Vendor Name
+        sql: vendor_name
+        type: string
+
+      - name: country_code
+        title: Country Code
+        sql: country_code
+        type: string
+
+      - name: country_name
+        title: Country
+        sql: country_name
+        type: string
+
+      - name: region
+        title: Region
+        sql: region
+        type: string
+
+      - name: city
+        title: City
+        sql: city
+        type: string
+
+      - name: industry_code
+        title: Industry Code
+        sql: industry_code
+        type: string
+
+      - name: account_group
+        title: Account Group
+        sql: account_group
+        type: string
+
+      - name: payment_terms
+        title: Payment Terms
+        sql: payment_terms
+        type: string
+
+      - name: payment_method
+        title: Payment Method
+        sql: payment_method
+        type: string
+
+      - name: is_blocked
+        title: Is Blocked
+        sql: is_blocked
+        type: boolean
+
+  # =============================================================
+  # ASSET DIMENSION (FA)
+  # =============================================================
+
+  - name: asset
+    title: Fixed Asset
+    description: Fixed asset master data
+    sql_table: fi_gold.dim_asset
+
+    dimensions:
+      - name: asset_key
+        title: Asset Key
+        sql: asset_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: asset_number
+        title: Asset Number
+        sql: asset_number
+        type: string
+        description: Main asset number (ANLN1)
+
+      - name: asset_subnumber
+        title: Sub-Number
+        sql: asset_subnumber
+        type: string
+
+      - name: asset_class
+        title: Asset Class
+        sql: asset_class
+        type: string
+
+      - name: asset_class_name
+        title: Asset Class Name
+        sql: asset_class_name
+        type: string
+
+      - name: description
+        title: Description
+        sql: description
+        type: string
+
+      - name: serial_number
+        title: Serial Number
+        sql: serial_number
+        type: string
+
+      - name: inventory_number
+        title: Inventory Number
+        sql: inventory_number
+        type: string
+
+      - name: cost_center
+        title: Cost Center
+        sql: cost_center
+        type: string
+
+      - name: profit_center
+        title: Profit Center
+        sql: profit_center
+        type: string
+
+      - name: plant
+        title: Plant
+        sql: plant
+        type: string
+
+      - name: location
+        title: Location
+        sql: location
+        type: string
+
+      - name: capitalization_date
+        title: Capitalization Date
+        sql: capitalization_date
+        type: time
+
+      - name: acquisition_date
+        title: Acquisition Date
+        sql: acquisition_date
+        type: time
+
+      - name: useful_life_years
+        title: Useful Life (Years)
+        sql: useful_life_years
+        type: number
+
+      - name: is_active
+        title: Is Active
+        sql: is_active
+        type: boolean
+
+      - name: is_retired
+        title: Is Retired
+        sql: is_retired
+        type: boolean
+
+      - name: retirement_date
+        title: Retirement Date
+        sql: retirement_date
+        type: time
+
+  # =============================================================
+  # ASSET CLASS DIMENSION (FA)
+  # =============================================================
+
+  - name: asset_class
+    title: Asset Class
+    description: Asset class configuration
+    sql_table: fi_gold.dim_asset_class
+
+    dimensions:
+      - name: asset_class_key
+        title: Asset Class Key
+        sql: asset_class_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: asset_class
+        title: Asset Class
+        sql: asset_class
+        type: string
+
+      - name: asset_class_name
+        title: Asset Class Name
+        sql: asset_class_name
+        type: string
+
+      - name: asset_category
+        title: Asset Category
+        sql: asset_category
+        type: string
+        description: Tangible/Intangible/Financial
+
+      - name: depreciation_key
+        title: Depreciation Key
+        sql: depreciation_key
+        type: string
+
+      - name: useful_life
+        title: Default Useful Life
+        sql: useful_life
+        type: number
+
+  # =============================================================
+  # DOCUMENT TYPE DIMENSION
+  # =============================================================
+
+  - name: document_type
+    title: Document Type
+    description: FI document types
+    sql_table: fi_gold.dim_document_type
+
+    dimensions:
+      - name: doc_type_key
+        title: Doc Type Key
+        sql: doc_type_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: document_type
+        title: Document Type
+        sql: document_type
+        type: string
+
+      - name: document_type_name
+        title: Document Type Name
+        sql: document_type_name
+        type: string
+
+      - name: account_type
+        title: Account Type
+        sql: account_type
+        type: string
+
+      - name: is_reversal_type
+        title: Is Reversal Type
+        sql: is_reversal_type
+        type: boolean
+
+  # =============================================================
+  # PAYMENT TERMS DIMENSION
+  # =============================================================
+
+  - name: payment_terms
+    title: Payment Terms
+    description: Payment terms configuration
+    sql_table: fi_gold.dim_payment_terms
+
+    dimensions:
+      - name: payment_terms_key
+        title: Payment Terms Key
+        sql: payment_terms_key
+        type: number
+        primary_key: true
+        shown: false
+
+      - name: payment_terms
+        title: Payment Terms Code
+        sql: payment_terms
+        type: string
+
+      - name: payment_terms_name
+        title: Payment Terms
+        sql: payment_terms_name
+        type: string
+
+      - name: net_days
+        title: Net Days
+        sql: net_days
+        type: number
+
+      - name: discount_days_1
+        title: Discount Days 1
+        sql: discount_days_1
+        type: number
+
+      - name: discount_percent_1
+        title: Discount % 1
+        sql: discount_percent_1
+        type: number

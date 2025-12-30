@@ -1,0 +1,550 @@
+version: 2
+
+sources:
+  - name: fi_gold
+    description: SAP FI Gold Layer - Fact tables
+    database: olytixiq
+    schema: fi_gold
+
+    tables:
+      # =============================================================
+      # GENERAL LEDGER (GL) FACT TABLES
+      # =============================================================
+
+      - name: fact_gl_line_items
+        description: |
+          General ledger line items (BSEG/ACDOCA).
+          Contains all FI postings at line item level with full
+          account assignment details.
+        columns:
+          - name: gl_item_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: gl_account_key
+            description: FK to dim_gl_account
+          - name: cost_center_key
+            description: FK to dim_cost_center
+          - name: profit_center_key
+            description: FK to dim_profit_center
+          - name: business_area_key
+            description: FK to dim_business_area
+          - name: doc_type_key
+            description: FK to dim_document_type
+          - name: document_number
+            description: Accounting document number (BELNR)
+          - name: line_item
+            description: Line item number (BUZEI)
+          - name: posting_date
+            description: Posting date (BUDAT)
+          - name: document_date
+            description: Document date (BLDAT)
+          - name: entry_date
+            description: Entry date (CPUDT)
+          - name: reference
+            description: Reference field (XBLNR)
+          - name: assignment
+            description: Assignment field (ZUONR)
+          - name: text
+            description: Item text (SGTXT)
+          - name: amount_lc
+            description: Amount in local currency
+          - name: amount_gc
+            description: Amount in group currency
+          - name: amount_tc
+            description: Amount in transaction currency
+          - name: currency_lc
+            description: Local currency
+          - name: currency_tc
+            description: Transaction currency
+          - name: debit_credit
+            description: Debit/Credit indicator (S/H)
+          - name: special_gl_indicator
+            description: Special GL indicator
+          - name: clearing_document
+            description: Clearing document number
+          - name: clearing_date
+            description: Clearing date
+          - name: is_cleared
+            description: Cleared flag
+          - name: is_reversal
+            description: Reversal document flag
+          - name: reversed_document
+            description: Reversed document number
+          - name: trading_partner
+            description: Trading partner (intercompany)
+          - name: segment
+            description: Segment for segment reporting
+          - name: functional_area
+            description: Functional area
+
+      - name: fact_gl_balances
+        description: |
+          GL account balances by period.
+          Pre-aggregated balances for efficient balance reporting.
+        columns:
+          - name: balance_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: gl_account_key
+            description: FK to dim_gl_account
+          - name: cost_center_key
+            description: FK to dim_cost_center
+          - name: profit_center_key
+            description: FK to dim_profit_center
+          - name: business_area_key
+            description: FK to dim_business_area
+          - name: opening_balance_lc
+            description: Opening balance local currency
+          - name: debit_amount_lc
+            description: Period debit amount local currency
+          - name: credit_amount_lc
+            description: Period credit amount local currency
+          - name: closing_balance_lc
+            description: Closing balance local currency
+          - name: opening_balance_gc
+            description: Opening balance group currency
+          - name: debit_amount_gc
+            description: Period debit amount group currency
+          - name: credit_amount_gc
+            description: Period credit amount group currency
+          - name: closing_balance_gc
+            description: Closing balance group currency
+          - name: transaction_count
+            description: Number of transactions
+
+      # =============================================================
+      # ACCOUNTS RECEIVABLE (AR) FACT TABLES
+      # =============================================================
+
+      - name: fact_ar_line_items
+        description: |
+          Accounts receivable line items (BSID/BSAD).
+          Customer open and cleared items with aging information.
+        columns:
+          - name: ar_item_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: customer_key
+            description: FK to dim_customer
+          - name: gl_account_key
+            description: FK to dim_gl_account (recon account)
+          - name: payment_terms_key
+            description: FK to dim_payment_terms
+          - name: doc_type_key
+            description: FK to dim_document_type
+          - name: document_number
+            description: Accounting document number
+          - name: line_item
+            description: Line item number
+          - name: posting_date
+            description: Posting date
+          - name: document_date
+            description: Document date
+          - name: baseline_date
+            description: Baseline date for payment
+          - name: due_date
+            description: Net due date
+          - name: invoice_reference
+            description: Invoice reference
+          - name: po_reference
+            description: Customer PO reference
+          - name: text
+            description: Item text
+          - name: amount_lc
+            description: Amount in local currency
+          - name: amount_tc
+            description: Amount in transaction currency
+          - name: currency_tc
+            description: Transaction currency
+          - name: debit_credit
+            description: Debit/Credit indicator
+          - name: special_gl_indicator
+            description: Special GL indicator (Down payment, etc.)
+          - name: clearing_document
+            description: Clearing document number
+          - name: clearing_date
+            description: Clearing date
+          - name: is_open
+            description: Open item flag
+          - name: is_overdue
+            description: Overdue flag
+          - name: days_overdue
+            description: Days past due (0 if not overdue)
+          - name: aging_bucket
+            description: Aging bucket (Current, 1-30, 31-60, 61-90, >90)
+          - name: dunning_level
+            description: Dunning level
+          - name: dunning_block
+            description: Dunning block code
+          - name: payment_block
+            description: Payment block code
+          - name: dispute_case
+            description: Dispute case ID
+          - name: is_disputed
+            description: In dispute flag
+
+      - name: fact_ar_payments
+        description: |
+          Customer payment transactions.
+          Incoming payments and payment allocations.
+        columns:
+          - name: payment_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: customer_key
+            description: FK to dim_customer
+          - name: payment_document
+            description: Payment document number
+          - name: payment_date
+            description: Payment posting date
+          - name: value_date
+            description: Value date
+          - name: payment_method
+            description: Payment method
+          - name: bank_account
+            description: House bank account
+          - name: payment_amount_lc
+            description: Payment amount local currency
+          - name: payment_amount_tc
+            description: Payment amount transaction currency
+          - name: currency_tc
+            description: Transaction currency
+          - name: cash_discount_taken
+            description: Cash discount taken
+          - name: on_account_amount
+            description: On-account/unapplied amount
+          - name: invoices_cleared_count
+            description: Number of invoices cleared
+          - name: payment_reference
+            description: External payment reference
+          - name: is_partial_payment
+            description: Partial payment flag
+
+      - name: fact_ar_aging_snapshot
+        description: |
+          AR aging snapshot - point-in-time aging buckets.
+          Daily/weekly snapshots for aging trend analysis.
+        columns:
+          - name: snapshot_key
+            description: Surrogate key
+          - name: snapshot_date
+            description: Snapshot date
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: customer_key
+            description: FK to dim_customer
+          - name: total_ar_balance
+            description: Total AR balance
+          - name: current_amount
+            description: Current (not yet due)
+          - name: bucket_1_30
+            description: 1-30 days overdue
+          - name: bucket_31_60
+            description: 31-60 days overdue
+          - name: bucket_61_90
+            description: 61-90 days overdue
+          - name: bucket_over_90
+            description: Over 90 days overdue
+          - name: disputed_amount
+            description: Amount in dispute
+          - name: credit_balance
+            description: Credit balance amount
+          - name: currency
+            description: Currency
+
+      # =============================================================
+      # ACCOUNTS PAYABLE (AP) FACT TABLES
+      # =============================================================
+
+      - name: fact_ap_line_items
+        description: |
+          Accounts payable line items (BSIK/BSAK).
+          Vendor open and cleared items with payment planning.
+        columns:
+          - name: ap_item_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: vendor_key
+            description: FK to dim_vendor
+          - name: gl_account_key
+            description: FK to dim_gl_account (recon account)
+          - name: payment_terms_key
+            description: FK to dim_payment_terms
+          - name: doc_type_key
+            description: FK to dim_document_type
+          - name: document_number
+            description: Accounting document number
+          - name: line_item
+            description: Line item number
+          - name: posting_date
+            description: Posting date
+          - name: document_date
+            description: Document date (invoice date)
+          - name: baseline_date
+            description: Baseline date for payment
+          - name: due_date
+            description: Net due date
+          - name: discount_due_date
+            description: Cash discount due date
+          - name: invoice_reference
+            description: Vendor invoice reference
+          - name: po_reference
+            description: Purchase order reference
+          - name: text
+            description: Item text
+          - name: amount_lc
+            description: Amount in local currency
+          - name: amount_tc
+            description: Amount in transaction currency
+          - name: currency_tc
+            description: Transaction currency
+          - name: debit_credit
+            description: Debit/Credit indicator
+          - name: special_gl_indicator
+            description: Special GL indicator
+          - name: withholding_tax_amount
+            description: Withholding tax amount
+          - name: clearing_document
+            description: Clearing document number
+          - name: clearing_date
+            description: Clearing date
+          - name: payment_method
+            description: Payment method
+          - name: payment_block
+            description: Payment block code
+          - name: is_open
+            description: Open item flag
+          - name: is_overdue
+            description: Overdue flag
+          - name: days_overdue
+            description: Days past due (0 if not overdue)
+          - name: days_until_due
+            description: Days until due (negative if overdue)
+          - name: aging_bucket
+            description: Aging bucket
+          - name: discount_eligible
+            description: Still eligible for cash discount
+          - name: discount_amount
+            description: Potential discount amount
+          - name: is_blocked
+            description: Blocked for payment flag
+
+      - name: fact_ap_payments
+        description: |
+          Vendor payment transactions.
+          Outgoing payments and payment allocations.
+        columns:
+          - name: payment_key
+            description: Surrogate key
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: vendor_key
+            description: FK to dim_vendor
+          - name: payment_document
+            description: Payment document number
+          - name: payment_date
+            description: Payment posting date
+          - name: value_date
+            description: Value date
+          - name: payment_method
+            description: Payment method (Check, Wire, ACH)
+          - name: bank_account
+            description: House bank account
+          - name: payment_amount_lc
+            description: Payment amount local currency
+          - name: payment_amount_tc
+            description: Payment amount transaction currency
+          - name: currency_tc
+            description: Transaction currency
+          - name: cash_discount_taken
+            description: Cash discount taken
+          - name: withholding_tax_amount
+            description: Withholding tax withheld
+          - name: invoices_cleared_count
+            description: Number of invoices cleared
+          - name: check_number
+            description: Check number (if applicable)
+          - name: payment_run_id
+            description: Payment run identifier
+          - name: is_partial_payment
+            description: Partial payment flag
+          - name: is_voided
+            description: Voided payment flag
+
+      - name: fact_ap_aging_snapshot
+        description: |
+          AP aging snapshot - point-in-time aging buckets.
+          Daily/weekly snapshots for cash flow planning.
+        columns:
+          - name: snapshot_key
+            description: Surrogate key
+          - name: snapshot_date
+            description: Snapshot date
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: vendor_key
+            description: FK to dim_vendor
+          - name: total_ap_balance
+            description: Total AP balance
+          - name: current_amount
+            description: Current (not yet due)
+          - name: bucket_1_30
+            description: 1-30 days overdue
+          - name: bucket_31_60
+            description: 31-60 days overdue
+          - name: bucket_61_90
+            description: 61-90 days overdue
+          - name: bucket_over_90
+            description: Over 90 days overdue
+          - name: discount_eligible_amount
+            description: Amount still eligible for discount
+          - name: potential_discount
+            description: Potential discount if paid in time
+          - name: debit_balance
+            description: Debit balance (prepayments)
+          - name: currency
+            description: Currency
+
+      # =============================================================
+      # FIXED ASSETS (FA) FACT TABLES
+      # =============================================================
+
+      - name: fact_asset_balances
+        description: |
+          Asset values by depreciation area and period.
+          Contains acquisition values, depreciation, and net book values.
+        columns:
+          - name: balance_key
+            description: Surrogate key
+          - name: asset_key
+            description: FK to dim_asset
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: dep_area_key
+            description: FK to dim_depreciation_area
+          - name: acquisition_value
+            description: Cumulative acquisition value
+          - name: acquisition_value_period
+            description: Acquisition value posted in period
+          - name: retirement_value_period
+            description: Retirement value in period
+          - name: transfer_value_period
+            description: Transfer value in period
+          - name: revaluation_value
+            description: Cumulative revaluation
+          - name: planned_depreciation
+            description: Cumulative planned depreciation
+          - name: depreciation_period
+            description: Depreciation posted in period
+          - name: unplanned_depreciation
+            description: Cumulative unplanned depreciation
+          - name: accumulated_depreciation
+            description: Total accumulated depreciation
+          - name: net_book_value
+            description: Net book value
+          - name: remaining_life_months
+            description: Remaining useful life in months
+          - name: depreciation_percentage
+            description: Depreciation percentage
+          - name: currency
+            description: Currency
+
+      - name: fact_asset_transactions
+        description: |
+          Asset transaction line items.
+          All asset movements including acquisitions, depreciation,
+          transfers, retirements, and revaluations.
+        columns:
+          - name: transaction_key
+            description: Surrogate key
+          - name: asset_key
+            description: FK to dim_asset
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: fiscal_period_key
+            description: FK to dim_fiscal_period
+          - name: dep_area_key
+            description: FK to dim_depreciation_area
+          - name: cost_center_key
+            description: FK to dim_cost_center
+          - name: doc_type_key
+            description: FK to dim_document_type
+          - name: document_number
+            description: Asset document number
+          - name: line_item
+            description: Line item
+          - name: posting_date
+            description: Posting date
+          - name: document_date
+            description: Document date
+          - name: transaction_type
+            description: Asset transaction type code (BWASL)
+          - name: transaction_type_name
+            description: Transaction type description
+          - name: transaction_category
+            description: Category (Acquisition/Depreciation/Retirement/Transfer)
+          - name: amount
+            description: Transaction amount
+          - name: currency
+            description: Currency
+          - name: quantity
+            description: Quantity (for partial movements)
+          - name: reference
+            description: Reference field
+          - name: text
+            description: Transaction text
+          - name: vendor_key
+            description: FK to dim_vendor (for acquisitions)
+          - name: customer_key
+            description: FK to dim_customer (for sales)
+          - name: target_asset_key
+            description: Target asset (for transfers)
+          - name: gl_account_key
+            description: Offsetting GL account
+
+      - name: fact_asset_depreciation_forecast
+        description: |
+          Depreciation forecast by period.
+          Future depreciation projections for planning.
+        columns:
+          - name: forecast_key
+            description: Surrogate key
+          - name: asset_key
+            description: FK to dim_asset
+          - name: company_code_key
+            description: FK to dim_company_code
+          - name: dep_area_key
+            description: FK to dim_depreciation_area
+          - name: fiscal_year
+            description: Fiscal year
+          - name: fiscal_period
+            description: Fiscal period
+          - name: forecast_depreciation
+            description: Forecasted depreciation amount
+          - name: cumulative_depreciation
+            description: Cumulative depreciation through period
+          - name: projected_nbv
+            description: Projected net book value
+          - name: currency
+            description: Currency
+          - name: as_of_date
+            description: Forecast calculation date

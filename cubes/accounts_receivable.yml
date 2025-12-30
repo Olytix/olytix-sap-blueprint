@@ -1,0 +1,576 @@
+cubes:
+  # =============================================================
+  # AR LINE ITEMS CUBE
+  # =============================================================
+
+  - name: ar_line_items
+    title: AR Line Items
+    description: |
+      Accounts receivable line items for customer analysis.
+      Contains open and cleared customer items with aging details.
+      Use for AR aging, collections, and customer credit analysis.
+
+    sql_table: fi_gold.fact_ar_line_items
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: customer
+        sql: "{CUBE}.customer_key = {customer}.customer_key"
+        relationship: belongs_to
+
+      - name: gl_account
+        sql: "{CUBE}.gl_account_key = {gl_account}.gl_account_key"
+        relationship: belongs_to
+
+      - name: payment_terms
+        sql: "{CUBE}.payment_terms_key = {payment_terms}.payment_terms_key"
+        relationship: belongs_to
+
+      - name: document_type
+        sql: "{CUBE}.doc_type_key = {document_type}.doc_type_key"
+        relationship: belongs_to
+
+    measures:
+      # Amount Measures
+      - name: ar_amount
+        title: AR Amount
+        type: sum
+        sql: amount_lc
+        format: currency
+        description: Total AR amount in local currency
+
+      - name: ar_amount_tc
+        title: AR Amount (Trans. Currency)
+        type: sum
+        sql: amount_tc
+        format: currency
+        description: Total AR amount in transaction currency
+
+      - name: debit_amount
+        title: Debit Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'S' THEN amount_lc ELSE 0 END"
+        format: currency
+        description: Total debit (invoice) amount
+
+      - name: credit_amount
+        title: Credit Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'H' THEN ABS(amount_lc) ELSE 0 END"
+        format: currency
+        description: Total credit (payment/credit memo) amount
+
+      # Open Items
+      - name: open_ar_amount
+        title: Open AR Amount
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true"
+        format: currency
+        description: Open receivables amount
+
+      - name: overdue_amount
+        title: Overdue Amount
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.is_overdue = true"
+        format: currency
+        description: Overdue receivables amount
+
+      # Aging Buckets
+      - name: current_amount
+        title: Current (Not Yet Due)
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = 'Current'"
+        format: currency
+
+      - name: bucket_1_30
+        title: 1-30 Days Overdue
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '1-30'"
+        format: currency
+
+      - name: bucket_31_60
+        title: 31-60 Days Overdue
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '31-60'"
+        format: currency
+
+      - name: bucket_61_90
+        title: 61-90 Days Overdue
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '61-90'"
+        format: currency
+
+      - name: bucket_over_90
+        title: Over 90 Days Overdue
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '>90'"
+        format: currency
+
+      # Disputed Items
+      - name: disputed_amount
+        title: Disputed Amount
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_disputed = true"
+        format: currency
+
+      # Counts
+      - name: invoice_count
+        title: Invoice Count
+        type: count_distinct
+        sql: document_number
+        filters:
+          - sql: "{CUBE}.debit_credit = 'S'"
+        description: Number of invoices
+
+      - name: open_invoice_count
+        title: Open Invoice Count
+        type: count_distinct
+        sql: document_number
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.debit_credit = 'S'"
+        description: Number of open invoices
+
+      - name: overdue_invoice_count
+        title: Overdue Invoice Count
+        type: count_distinct
+        sql: document_number
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.is_overdue = true"
+        description: Number of overdue invoices
+
+      - name: customer_count
+        title: Customer Count
+        type: count_distinct
+        sql: "{customer}.customer_id"
+        description: Number of unique customers
+
+      # Average Measures
+      - name: avg_days_overdue
+        title: Avg Days Overdue
+        type: avg
+        sql: days_overdue
+        filters:
+          - sql: "{CUBE}.is_overdue = true"
+        description: Average days past due
+
+      - name: avg_invoice_amount
+        title: Avg Invoice Amount
+        type: number
+        sql: "{ar_amount} / NULLIF({invoice_count}, 0)"
+        format: currency
+        description: Average invoice value
+
+      # DSO Calculation Components
+      - name: total_ar_balance
+        title: Total AR Balance
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_open = true"
+        format: currency
+
+    dimensions:
+      - name: document_number
+        title: Document Number
+        sql: document_number
+        type: string
+
+      - name: line_item
+        title: Line Item
+        sql: line_item
+        type: number
+
+      - name: posting_date
+        title: Posting Date
+        sql: posting_date
+        type: time
+
+      - name: document_date
+        title: Document Date
+        sql: document_date
+        type: time
+
+      - name: baseline_date
+        title: Baseline Date
+        sql: baseline_date
+        type: time
+
+      - name: due_date
+        title: Due Date
+        sql: due_date
+        type: time
+
+      - name: invoice_reference
+        title: Invoice Reference
+        sql: invoice_reference
+        type: string
+
+      - name: po_reference
+        title: PO Reference
+        sql: po_reference
+        type: string
+
+      - name: text
+        title: Item Text
+        sql: text
+        type: string
+
+      - name: debit_credit
+        title: Debit/Credit
+        sql: debit_credit
+        type: string
+
+      - name: currency_tc
+        title: Currency
+        sql: currency_tc
+        type: string
+
+      - name: aging_bucket
+        title: Aging Bucket
+        sql: aging_bucket
+        type: string
+
+      - name: days_overdue
+        title: Days Overdue
+        sql: days_overdue
+        type: number
+
+      - name: dunning_level
+        title: Dunning Level
+        sql: dunning_level
+        type: number
+
+      - name: is_open
+        title: Is Open
+        sql: is_open
+        type: boolean
+
+      - name: is_overdue
+        title: Is Overdue
+        sql: is_overdue
+        type: boolean
+
+      - name: is_disputed
+        title: Is Disputed
+        sql: is_disputed
+        type: boolean
+
+      - name: dispute_case
+        title: Dispute Case
+        sql: dispute_case
+        type: string
+
+    segments:
+      - name: open_items
+        title: Open Items Only
+        sql: "{CUBE}.is_open = true"
+
+      - name: overdue_items
+        title: Overdue Items
+        sql: "{CUBE}.is_open = true AND {CUBE}.is_overdue = true"
+
+      - name: invoices_only
+        title: Invoices Only
+        sql: "{CUBE}.debit_credit = 'S'"
+
+      - name: payments_credits
+        title: Payments/Credits
+        sql: "{CUBE}.debit_credit = 'H'"
+
+      - name: high_risk_overdue
+        title: High Risk (>60 Days)
+        sql: "{CUBE}.is_open = true AND {CUBE}.days_overdue > 60"
+
+    pre_aggregations:
+      - name: ar_by_customer
+        measures:
+          - ar_amount
+          - open_ar_amount
+          - overdue_amount
+          - invoice_count
+        dimensions:
+          - customer.customer_id
+          - customer.customer_name
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+        refresh_key:
+          every: 1 hour
+
+      - name: ar_aging
+        measures:
+          - current_amount
+          - bucket_1_30
+          - bucket_31_60
+          - bucket_61_90
+          - bucket_over_90
+        dimensions:
+          - customer.customer_id
+          - company_code.company_code
+        refresh_key:
+          every: 1 hour
+
+  # =============================================================
+  # AR PAYMENTS CUBE
+  # =============================================================
+
+  - name: ar_payments
+    title: AR Payments
+    description: |
+      Customer payment transactions for cash flow analysis.
+      Track incoming payments and collection performance.
+
+    sql_table: fi_gold.fact_ar_payments
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: customer
+        sql: "{CUBE}.customer_key = {customer}.customer_key"
+        relationship: belongs_to
+
+    measures:
+      - name: payment_amount
+        title: Payment Amount
+        type: sum
+        sql: payment_amount_lc
+        format: currency
+        description: Total payment amount received
+
+      - name: payment_amount_tc
+        title: Payment Amount (Trans. Currency)
+        type: sum
+        sql: payment_amount_tc
+        format: currency
+
+      - name: cash_discount_taken
+        title: Cash Discount Taken
+        type: sum
+        sql: cash_discount_taken
+        format: currency
+        description: Total cash discounts taken by customers
+
+      - name: on_account_amount
+        title: On-Account Amount
+        type: sum
+        sql: on_account_amount
+        format: currency
+        description: Unapplied/on-account payments
+
+      - name: payment_count
+        title: Payment Count
+        type: count_distinct
+        sql: payment_document
+        description: Number of payment transactions
+
+      - name: invoices_cleared
+        title: Invoices Cleared
+        type: sum
+        sql: invoices_cleared_count
+        description: Total invoices cleared by payments
+
+      - name: avg_payment_amount
+        title: Avg Payment Amount
+        type: number
+        sql: "{payment_amount} / NULLIF({payment_count}, 0)"
+        format: currency
+
+      - name: discount_rate
+        title: Cash Discount Rate %
+        type: number
+        sql: "{cash_discount_taken} * 100.0 / NULLIF({payment_amount} + {cash_discount_taken}, 0)"
+        format: percent
+        description: Percentage of payments with discount taken
+
+    dimensions:
+      - name: payment_document
+        title: Payment Document
+        sql: payment_document
+        type: string
+
+      - name: payment_date
+        title: Payment Date
+        sql: payment_date
+        type: time
+
+      - name: value_date
+        title: Value Date
+        sql: value_date
+        type: time
+
+      - name: payment_method
+        title: Payment Method
+        sql: payment_method
+        type: string
+
+      - name: bank_account
+        title: Bank Account
+        sql: bank_account
+        type: string
+
+      - name: currency_tc
+        title: Currency
+        sql: currency_tc
+        type: string
+
+      - name: payment_reference
+        title: Payment Reference
+        sql: payment_reference
+        type: string
+
+      - name: is_partial_payment
+        title: Is Partial Payment
+        sql: is_partial_payment
+        type: boolean
+
+    pre_aggregations:
+      - name: daily_payments
+        measures:
+          - payment_amount
+          - cash_discount_taken
+          - payment_count
+        time_dimension: payment_date
+        granularity: day
+        refresh_key:
+          every: 1 hour
+
+  # =============================================================
+  # AR AGING SNAPSHOT CUBE
+  # =============================================================
+
+  - name: ar_aging_snapshot
+    title: AR Aging Snapshot
+    description: |
+      Point-in-time AR aging snapshots for trend analysis.
+      Use for aging trend reports and credit risk monitoring.
+
+    sql_table: fi_gold.fact_ar_aging_snapshot
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: customer
+        sql: "{CUBE}.customer_key = {customer}.customer_key"
+        relationship: belongs_to
+
+    measures:
+      - name: total_ar_balance
+        title: Total AR Balance
+        type: sum
+        sql: total_ar_balance
+        format: currency
+
+      - name: current_amount
+        title: Current
+        type: sum
+        sql: current_amount
+        format: currency
+
+      - name: bucket_1_30
+        title: 1-30 Days
+        type: sum
+        sql: bucket_1_30
+        format: currency
+
+      - name: bucket_31_60
+        title: 31-60 Days
+        type: sum
+        sql: bucket_31_60
+        format: currency
+
+      - name: bucket_61_90
+        title: 61-90 Days
+        type: sum
+        sql: bucket_61_90
+        format: currency
+
+      - name: bucket_over_90
+        title: >90 Days
+        type: sum
+        sql: bucket_over_90
+        format: currency
+
+      - name: disputed_amount
+        title: Disputed Amount
+        type: sum
+        sql: disputed_amount
+        format: currency
+
+      - name: credit_balance
+        title: Credit Balance
+        type: sum
+        sql: credit_balance
+        format: currency
+
+      - name: total_overdue
+        title: Total Overdue
+        type: number
+        sql: "{bucket_1_30} + {bucket_31_60} + {bucket_61_90} + {bucket_over_90}"
+        format: currency
+
+      - name: overdue_percentage
+        title: Overdue %
+        type: number
+        sql: "{total_overdue} * 100.0 / NULLIF({total_ar_balance}, 0)"
+        format: percent
+
+      - name: high_risk_percentage
+        title: High Risk % (>60 Days)
+        type: number
+        sql: "({bucket_61_90} + {bucket_over_90}) * 100.0 / NULLIF({total_ar_balance}, 0)"
+        format: percent
+
+    dimensions:
+      - name: snapshot_date
+        title: Snapshot Date
+        sql: snapshot_date
+        type: time
+
+      - name: currency
+        title: Currency
+        sql: currency
+        type: string
+
+    pre_aggregations:
+      - name: weekly_aging_trend
+        measures:
+          - total_ar_balance
+          - current_amount
+          - bucket_1_30
+          - bucket_31_60
+          - bucket_61_90
+          - bucket_over_90
+        time_dimension: snapshot_date
+        granularity: week
+        refresh_key:
+          every: 1 day

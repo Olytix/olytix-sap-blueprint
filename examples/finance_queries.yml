@@ -1,0 +1,414 @@
+# Example Semantic Queries for SAP Finance Analytics
+# These examples demonstrate how to query the semantic layer for common finance use cases
+
+examples:
+  # =============================================================
+  # GENERAL LEDGER EXAMPLES
+  # =============================================================
+
+  - name: monthly_trial_balance
+    title: Monthly Trial Balance
+    description: Generate trial balance for a specific period
+    cube: gl_balances
+    measures:
+      - opening_balance
+      - debit_amount
+      - credit_amount
+      - closing_balance
+    dimensions:
+      - gl_account.gl_account
+      - gl_account.gl_account_name
+      - gl_account.account_type
+      - fiscal_period.period_name
+    filters:
+      - member: fiscal_period.fiscal_year
+        operator: equals
+        values: [2024]
+      - member: fiscal_period.fiscal_period_num
+        operator: equals
+        values: [12]
+    order:
+      - member: gl_account.gl_account
+        direction: asc
+
+  - name: income_statement_ytd
+    title: Income Statement YTD
+    description: P&L statement year-to-date by FS line item
+    cube: gl_balances
+    measures:
+      - revenue
+      - expenses
+      - net_income
+    dimensions:
+      - gl_account.fs_hierarchy_l1
+      - gl_account.fs_hierarchy_l2
+    segments:
+      - pl_accounts
+    filters:
+      - member: fiscal_period.fiscal_year
+        operator: equals
+        values: [2024]
+    order:
+      - member: gl_account.fs_hierarchy_l1
+        direction: asc
+
+  - name: balance_sheet_current
+    title: Current Balance Sheet
+    description: Balance sheet for current period
+    cube: gl_balances
+    measures:
+      - assets
+      - liabilities
+      - equity
+    dimensions:
+      - gl_account.fs_hierarchy_l1
+      - gl_account.fs_hierarchy_l2
+      - company_code.company_code
+    segments:
+      - balance_sheet_accounts
+      - current_period
+
+  - name: cost_center_expenses
+    title: Expenses by Cost Center
+    description: Expense breakdown by cost center hierarchy
+    cube: gl_line_items
+    measures:
+      - amount_lc
+      - document_count
+    dimensions:
+      - cost_center.hierarchy_l1
+      - cost_center.hierarchy_l2
+      - cost_center.cost_center_name
+    segments:
+      - current_year
+    filters:
+      - member: gl_account.is_pl_account
+        operator: equals
+        values: [true]
+    order:
+      - member: amount_lc
+        direction: desc
+
+  # =============================================================
+  # ACCOUNTS RECEIVABLE EXAMPLES
+  # =============================================================
+
+  - name: ar_aging_by_customer
+    title: AR Aging by Customer
+    description: Customer aging report with all aging buckets
+    cube: ar_line_items
+    measures:
+      - current_amount
+      - bucket_1_30
+      - bucket_31_60
+      - bucket_61_90
+      - bucket_over_90
+      - open_ar_amount
+    dimensions:
+      - customer.customer_id
+      - customer.customer_name
+      - customer.risk_category
+    segments:
+      - open_items
+    order:
+      - member: open_ar_amount
+        direction: desc
+    limit: 50
+
+  - name: overdue_invoices
+    title: Overdue Invoices Detail
+    description: List of overdue invoices with days past due
+    cube: ar_line_items
+    measures:
+      - ar_amount
+    dimensions:
+      - document_number
+      - customer.customer_name
+      - due_date
+      - days_overdue
+      - dunning_level
+    segments:
+      - overdue_items
+    order:
+      - member: days_overdue
+        direction: desc
+
+  - name: collection_performance
+    title: Collection Performance
+    description: Payment collections trend analysis
+    cube: ar_payments
+    measures:
+      - payment_amount
+      - cash_discount_taken
+      - payment_count
+      - invoices_cleared
+    dimensions:
+      - fiscal_period.period_name
+    time_dimension:
+      dimension: payment_date
+      granularity: month
+      date_range: last 12 months
+    order:
+      - member: fiscal_period.period_name
+        direction: asc
+
+  - name: customer_credit_utilization
+    title: Customer Credit Utilization
+    description: Customers near or over credit limit
+    cube: ar_line_items
+    measures:
+      - open_ar_amount
+      - overdue_amount
+    dimensions:
+      - customer.customer_id
+      - customer.customer_name
+      - customer.credit_limit
+      - customer.risk_category
+    segments:
+      - open_items
+    filters:
+      - member: customer.credit_limit
+        operator: gt
+        values: [0]
+    order:
+      - member: open_ar_amount
+        direction: desc
+
+  # =============================================================
+  # ACCOUNTS PAYABLE EXAMPLES
+  # =============================================================
+
+  - name: ap_aging_by_vendor
+    title: AP Aging by Vendor
+    description: Vendor aging report with payment planning
+    cube: ap_line_items
+    measures:
+      - current_amount
+      - bucket_1_30
+      - bucket_31_60
+      - bucket_61_90
+      - bucket_over_90
+      - open_ap_amount
+      - potential_discount
+    dimensions:
+      - vendor.vendor_id
+      - vendor.vendor_name
+    segments:
+      - open_items
+    order:
+      - member: open_ap_amount
+        direction: desc
+    limit: 50
+
+  - name: discount_opportunities
+    title: Cash Discount Opportunities
+    description: Open invoices eligible for cash discount
+    cube: ap_line_items
+    measures:
+      - discount_eligible_amount
+      - potential_discount
+    dimensions:
+      - vendor.vendor_name
+      - document_number
+      - due_date
+      - discount_due_date
+      - days_until_due
+    segments:
+      - discount_opportunity
+    order:
+      - member: discount_due_date
+        direction: asc
+
+  - name: payment_forecast_weekly
+    title: Weekly Payment Forecast
+    description: Cash outflow forecast by week
+    cube: ap_line_items
+    measures:
+      - open_ap_amount
+      - discount_eligible_amount
+      - potential_discount
+    dimensions:
+      - company_code.company_code
+    segments:
+      - open_items
+    filters:
+      - member: days_until_due
+        operator: lte
+        values: [28]
+    order:
+      - member: days_until_due
+        direction: asc
+
+  - name: payment_method_analysis
+    title: Payment Method Analysis
+    description: Payment distribution by method
+    cube: ap_payments
+    measures:
+      - payment_amount
+      - payment_count
+      - cash_discount_taken
+    dimensions:
+      - payment_method
+      - fiscal_period.fiscal_year
+    order:
+      - member: payment_amount
+        direction: desc
+
+  # =============================================================
+  # FIXED ASSETS EXAMPLES
+  # =============================================================
+
+  - name: asset_register_summary
+    title: Asset Register Summary
+    description: Fixed assets by class with current values
+    cube: asset_balances
+    measures:
+      - acquisition_value
+      - accumulated_depreciation
+      - net_book_value
+      - asset_count
+      - depreciation_rate
+    dimensions:
+      - asset.asset_class
+      - asset.asset_class_name
+    segments:
+      - active_assets
+    order:
+      - member: net_book_value
+        direction: desc
+
+  - name: depreciation_by_cost_center
+    title: Depreciation by Cost Center
+    description: Monthly depreciation expense allocation
+    cube: asset_balances
+    measures:
+      - depreciation_period
+      - net_book_value
+      - asset_count
+    dimensions:
+      - asset.cost_center
+      - asset.profit_center
+      - fiscal_period.period_name
+    order:
+      - member: depreciation_period
+        direction: desc
+
+  - name: fully_depreciated_assets
+    title: Fully Depreciated Assets
+    description: Assets with zero net book value still in use
+    cube: asset_balances
+    measures:
+      - acquisition_value
+      - asset_count
+    dimensions:
+      - asset.asset_number
+      - asset.description
+      - asset.asset_class_name
+      - asset.capitalization_date
+    segments:
+      - fully_depreciated
+      - active_assets
+    order:
+      - member: acquisition_value
+        direction: desc
+
+  - name: capital_expenditure_ytd
+    title: Capital Expenditure YTD
+    description: Year-to-date asset acquisitions
+    cube: asset_transactions
+    measures:
+      - acquisition_amount
+      - acquisition_count
+    dimensions:
+      - asset.asset_class_name
+      - fiscal_period.fiscal_period_num
+    segments:
+      - acquisitions
+      - current_year
+    order:
+      - member: fiscal_period.fiscal_period_num
+        direction: asc
+
+  - name: asset_retirement_analysis
+    title: Asset Retirements
+    description: Assets retired during the period
+    cube: asset_transactions
+    measures:
+      - retirement_amount
+      - retirement_count
+    dimensions:
+      - asset.asset_class_name
+      - transaction_type_name
+      - posting_date
+    segments:
+      - retirements
+    order:
+      - member: posting_date
+        direction: desc
+
+  - name: depreciation_forecast
+    title: Depreciation Expense Forecast
+    description: Projected depreciation for next 12 months
+    cube: depreciation_forecast
+    measures:
+      - forecast_depreciation
+      - projected_nbv
+    dimensions:
+      - fiscal_year
+      - fiscal_period
+      - asset.asset_class_name
+    segments:
+      - next_12_months
+    order:
+      - member: fiscal_year
+        direction: asc
+      - member: fiscal_period
+        direction: asc
+
+  # =============================================================
+  # WORKING CAPITAL & KPI EXAMPLES
+  # =============================================================
+
+  - name: working_capital_dashboard
+    title: Working Capital Dashboard
+    description: Key working capital metrics
+    metrics:
+      - total_ar_balance
+      - total_ap_balance
+      - working_capital
+      - days_sales_outstanding
+      - days_payable_outstanding
+      - cash_conversion_cycle
+    dimensions:
+      - company_code.company_code
+      - company_code.company_name
+
+  - name: profitability_analysis
+    title: Profitability Analysis
+    description: Key profitability metrics
+    metrics:
+      - total_revenue
+      - gross_profit_margin
+      - operating_profit_margin
+      - net_profit_margin
+      - return_on_assets
+      - return_on_equity
+    dimensions:
+      - company_code.company_code
+    filters:
+      - member: fiscal_period.fiscal_year
+        operator: equals
+        values: [2024]
+
+  - name: financial_health_scorecard
+    title: Financial Health Scorecard
+    description: Comprehensive financial health metrics
+    metrics:
+      - current_ratio
+      - debt_to_equity_ratio
+      - ar_overdue_percentage
+      - discount_capture_rate
+      - asset_turnover_ratio
+    dimensions:
+      - company_code.company_code
+      - company_code.company_name

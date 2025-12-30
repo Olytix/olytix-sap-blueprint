@@ -1,0 +1,471 @@
+metrics:
+  # =============================================================
+  # GENERAL LEDGER METRICS
+  # =============================================================
+
+  - name: total_revenue
+    title: Total Revenue
+    description: Total revenue from P&L accounts
+    type: simple
+    measure: gl_balances.revenue
+    filters: []
+
+  - name: total_expenses
+    title: Total Expenses
+    description: Total expenses from P&L accounts
+    type: simple
+    measure: gl_balances.expenses
+    filters: []
+
+  - name: net_income
+    title: Net Income
+    description: Revenue minus expenses
+    type: simple
+    measure: gl_balances.net_income
+
+  - name: total_assets
+    title: Total Assets
+    description: Total asset balance from balance sheet
+    type: simple
+    measure: gl_balances.assets
+
+  - name: total_liabilities
+    title: Total Liabilities
+    description: Total liability balance from balance sheet
+    type: simple
+    measure: gl_balances.liabilities
+
+  - name: total_equity
+    title: Total Equity
+    description: Total equity balance from balance sheet
+    type: simple
+    measure: gl_balances.equity
+
+  - name: net_worth
+    title: Net Worth
+    description: Total assets minus total liabilities
+    type: derived
+    formula: "{total_assets} - {total_liabilities}"
+    measures:
+      - name: total_assets
+        cube: gl_balances
+        measure: assets
+      - name: total_liabilities
+        cube: gl_balances
+        measure: liabilities
+
+  - name: debt_to_equity_ratio
+    title: Debt to Equity Ratio
+    description: Total liabilities divided by total equity
+    type: ratio
+    numerator: gl_balances.liabilities
+    denominator: gl_balances.equity
+    denominator_aggregation: sum
+
+  - name: current_ratio
+    title: Current Ratio
+    description: Current assets divided by current liabilities
+    type: derived
+    formula: "{current_assets} / NULLIF({current_liabilities}, 0)"
+    measures:
+      - name: current_assets
+        cube: gl_balances
+        measure: assets
+        filters:
+          - member: gl_account.fs_hierarchy_l1
+            operator: equals
+            values: ["Current Assets"]
+      - name: current_liabilities
+        cube: gl_balances
+        measure: liabilities
+        filters:
+          - member: gl_account.fs_hierarchy_l1
+            operator: equals
+            values: ["Current Liabilities"]
+
+  # =============================================================
+  # ACCOUNTS RECEIVABLE METRICS
+  # =============================================================
+
+  - name: total_ar_balance
+    title: Total AR Balance
+    description: Total accounts receivable balance
+    type: simple
+    measure: ar_line_items.total_ar_balance
+
+  - name: ar_overdue_amount
+    title: AR Overdue Amount
+    description: Total overdue receivables
+    type: simple
+    measure: ar_line_items.overdue_amount
+
+  - name: ar_overdue_percentage
+    title: AR Overdue %
+    description: Percentage of AR that is overdue
+    type: derived
+    formula: "{overdue_amount} * 100.0 / NULLIF({total_ar}, 0)"
+    measures:
+      - name: overdue_amount
+        cube: ar_line_items
+        measure: overdue_amount
+      - name: total_ar
+        cube: ar_line_items
+        measure: open_ar_amount
+
+  - name: days_sales_outstanding
+    title: Days Sales Outstanding (DSO)
+    description: Average collection period in days
+    type: derived
+    formula: "({ar_balance} / NULLIF({credit_sales}, 0)) * 365"
+    measures:
+      - name: ar_balance
+        cube: ar_line_items
+        measure: open_ar_amount
+      - name: credit_sales
+        cube: gl_balances
+        measure: revenue
+        time_filter: rolling_year
+
+  - name: collection_effectiveness_index
+    title: Collection Effectiveness Index
+    description: Measure of collection efficiency (higher is better)
+    type: derived
+    formula: "({beginning_ar} + {credit_sales} - {ending_ar}) * 100.0 / NULLIF(({beginning_ar} + {credit_sales} - {current_ar}), 0)"
+    measures:
+      - name: beginning_ar
+        cube: ar_aging_snapshot
+        measure: total_ar_balance
+        time_filter: period_start
+      - name: credit_sales
+        cube: ar_line_items
+        measure: debit_amount
+      - name: ending_ar
+        cube: ar_aging_snapshot
+        measure: total_ar_balance
+        time_filter: period_end
+      - name: current_ar
+        cube: ar_aging_snapshot
+        measure: current_amount
+        time_filter: period_end
+
+  - name: ar_turnover_ratio
+    title: AR Turnover Ratio
+    description: Revenue divided by average AR (higher means faster collection)
+    type: ratio
+    numerator: gl_balances.revenue
+    denominator: ar_line_items.open_ar_amount
+    denominator_aggregation: avg
+
+  - name: customer_concentration_index
+    title: Customer Concentration Index
+    description: Percentage of AR from top 10 customers
+    type: derived
+    formula: "{top_customer_ar} * 100.0 / NULLIF({total_ar}, 0)"
+    measures:
+      - name: top_customer_ar
+        cube: ar_line_items
+        measure: open_ar_amount
+        filters:
+          - member: customer.customer_id
+            operator: top
+            values: [10]
+      - name: total_ar
+        cube: ar_line_items
+        measure: open_ar_amount
+
+  - name: bad_debt_ratio
+    title: Bad Debt Ratio
+    description: Percentage of AR over 90 days past due
+    type: derived
+    formula: "{over_90_days} * 100.0 / NULLIF({total_ar}, 0)"
+    measures:
+      - name: over_90_days
+        cube: ar_line_items
+        measure: bucket_over_90
+      - name: total_ar
+        cube: ar_line_items
+        measure: open_ar_amount
+
+  # =============================================================
+  # ACCOUNTS PAYABLE METRICS
+  # =============================================================
+
+  - name: total_ap_balance
+    title: Total AP Balance
+    description: Total accounts payable balance
+    type: simple
+    measure: ap_line_items.open_ap_amount
+
+  - name: ap_overdue_amount
+    title: AP Overdue Amount
+    description: Total overdue payables
+    type: simple
+    measure: ap_line_items.overdue_amount
+
+  - name: ap_overdue_percentage
+    title: AP Overdue %
+    description: Percentage of AP that is overdue
+    type: derived
+    formula: "{overdue_amount} * 100.0 / NULLIF({total_ap}, 0)"
+    measures:
+      - name: overdue_amount
+        cube: ap_line_items
+        measure: overdue_amount
+      - name: total_ap
+        cube: ap_line_items
+        measure: open_ap_amount
+
+  - name: days_payable_outstanding
+    title: Days Payable Outstanding (DPO)
+    description: Average payment period in days
+    type: derived
+    formula: "({ap_balance} / NULLIF({purchases}, 0)) * 365"
+    measures:
+      - name: ap_balance
+        cube: ap_line_items
+        measure: open_ap_amount
+      - name: purchases
+        cube: gl_balances
+        measure: expenses
+        time_filter: rolling_year
+        filters:
+          - member: gl_account.fs_hierarchy_l2
+            operator: equals
+            values: ["Cost of Goods Sold", "Purchases"]
+
+  - name: discount_capture_rate
+    title: Discount Capture Rate
+    description: Percentage of available discounts captured
+    type: simple
+    measure: ap_payments.discount_capture_rate
+
+  - name: missed_discount_opportunity
+    title: Missed Discount Opportunity
+    description: Potential discount not captured due to late payment
+    type: simple
+    measure: ap_aging_snapshot.potential_discount
+
+  - name: ap_turnover_ratio
+    title: AP Turnover Ratio
+    description: Purchases divided by average AP (higher means faster payment)
+    type: ratio
+    numerator: gl_line_items.amount_lc
+    numerator_filter:
+      - member: gl_account.fs_hierarchy_l2
+        operator: equals
+        values: ["Purchases"]
+    denominator: ap_line_items.open_ap_amount
+    denominator_aggregation: avg
+
+  - name: vendor_concentration_index
+    title: Vendor Concentration Index
+    description: Percentage of AP from top 10 vendors
+    type: derived
+    formula: "{top_vendor_ap} * 100.0 / NULLIF({total_ap}, 0)"
+    measures:
+      - name: top_vendor_ap
+        cube: ap_line_items
+        measure: open_ap_amount
+        filters:
+          - member: vendor.vendor_id
+            operator: top
+            values: [10]
+      - name: total_ap
+        cube: ap_line_items
+        measure: open_ap_amount
+
+  # =============================================================
+  # WORKING CAPITAL METRICS
+  # =============================================================
+
+  - name: working_capital
+    title: Working Capital
+    description: Current assets minus current liabilities (AR + Inventory - AP)
+    type: derived
+    formula: "{ar_balance} - {ap_balance}"
+    measures:
+      - name: ar_balance
+        cube: ar_line_items
+        measure: open_ar_amount
+      - name: ap_balance
+        cube: ap_line_items
+        measure: open_ap_amount
+
+  - name: cash_conversion_cycle
+    title: Cash Conversion Cycle (Days)
+    description: DSO + DIO - DPO (days to convert investments to cash)
+    type: derived
+    formula: "{dso} - {dpo}"
+    measures:
+      - name: dso
+        metric: days_sales_outstanding
+      - name: dpo
+        metric: days_payable_outstanding
+
+  - name: net_trade_cycle
+    title: Net Trade Cycle
+    description: AR days minus AP days
+    type: derived
+    formula: "{ar_days} - {ap_days}"
+    measures:
+      - name: ar_days
+        metric: days_sales_outstanding
+      - name: ap_days
+        metric: days_payable_outstanding
+
+  # =============================================================
+  # FIXED ASSET METRICS
+  # =============================================================
+
+  - name: total_fixed_assets
+    title: Total Fixed Assets (NBV)
+    description: Net book value of all fixed assets
+    type: simple
+    measure: asset_balances.net_book_value
+
+  - name: total_acquisition_value
+    title: Total Acquisition Value
+    description: Original cost of all fixed assets
+    type: simple
+    measure: asset_balances.acquisition_value
+
+  - name: total_accumulated_depreciation
+    title: Total Accumulated Depreciation
+    description: Cumulative depreciation on all assets
+    type: simple
+    measure: asset_balances.accumulated_depreciation
+
+  - name: asset_depreciation_rate
+    title: Asset Depreciation Rate
+    description: Percentage of assets depreciated
+    type: simple
+    measure: asset_balances.depreciation_rate
+
+  - name: asset_turnover_ratio
+    title: Asset Turnover Ratio
+    description: Revenue divided by total assets (asset efficiency)
+    type: ratio
+    numerator: gl_balances.revenue
+    denominator: asset_balances.net_book_value
+    denominator_aggregation: avg
+
+  - name: capital_expenditure_ytd
+    title: Capital Expenditure (YTD)
+    description: Year-to-date asset acquisitions
+    type: simple
+    measure: asset_transactions.acquisition_amount
+    filters:
+      - member: fiscal_period.fiscal_year
+        operator: equals
+        values: ["CURRENT_YEAR"]
+
+  - name: depreciation_expense_ytd
+    title: Depreciation Expense (YTD)
+    description: Year-to-date depreciation expense
+    type: simple
+    measure: asset_transactions.depreciation_amount
+    filters:
+      - member: fiscal_period.fiscal_year
+        operator: equals
+        values: ["CURRENT_YEAR"]
+
+  - name: asset_retirement_rate
+    title: Asset Retirement Rate
+    description: Retirements as percentage of beginning NBV
+    type: derived
+    formula: "{retirements} * 100.0 / NULLIF({beginning_nbv}, 0)"
+    measures:
+      - name: retirements
+        cube: asset_transactions
+        measure: retirement_amount
+      - name: beginning_nbv
+        cube: asset_balances
+        measure: net_book_value
+        time_filter: period_start
+
+  - name: average_asset_age
+    title: Average Asset Age (Years)
+    description: Average age of fixed assets based on acquisition date
+    type: derived
+    formula: "(CURRENT_DATE - AVG({acquisition_date})) / 365"
+    measures:
+      - name: acquisition_date
+        cube: asset
+        dimension: acquisition_date
+
+  - name: forecast_depreciation_next_year
+    title: Forecast Depreciation (Next Year)
+    description: Projected depreciation for next fiscal year
+    type: simple
+    measure: depreciation_forecast.forecast_depreciation
+    filters:
+      - member: depreciation_forecast.fiscal_year
+        operator: equals
+        values: ["NEXT_YEAR"]
+
+  # =============================================================
+  # PROFITABILITY METRICS
+  # =============================================================
+
+  - name: gross_profit_margin
+    title: Gross Profit Margin
+    description: Gross profit as percentage of revenue
+    type: derived
+    formula: "({revenue} - {cogs}) * 100.0 / NULLIF({revenue}, 0)"
+    measures:
+      - name: revenue
+        cube: gl_balances
+        measure: revenue
+      - name: cogs
+        cube: gl_balances
+        measure: expenses
+        filters:
+          - member: gl_account.fs_hierarchy_l2
+            operator: equals
+            values: ["Cost of Goods Sold"]
+
+  - name: operating_profit_margin
+    title: Operating Profit Margin
+    description: Operating profit as percentage of revenue
+    type: derived
+    formula: "({revenue} - {operating_expenses}) * 100.0 / NULLIF({revenue}, 0)"
+    measures:
+      - name: revenue
+        cube: gl_balances
+        measure: revenue
+      - name: operating_expenses
+        cube: gl_balances
+        measure: expenses
+        filters:
+          - member: gl_account.fs_hierarchy_l1
+            operator: equals
+            values: ["Operating Expenses"]
+
+  - name: net_profit_margin
+    title: Net Profit Margin
+    description: Net income as percentage of revenue
+    type: derived
+    formula: "{net_income} * 100.0 / NULLIF({revenue}, 0)"
+    measures:
+      - name: net_income
+        cube: gl_balances
+        measure: net_income
+      - name: revenue
+        cube: gl_balances
+        measure: revenue
+
+  - name: return_on_assets
+    title: Return on Assets (ROA)
+    description: Net income divided by average total assets
+    type: ratio
+    numerator: gl_balances.net_income
+    denominator: gl_balances.assets
+    denominator_aggregation: avg
+
+  - name: return_on_equity
+    title: Return on Equity (ROE)
+    description: Net income divided by average equity
+    type: ratio
+    numerator: gl_balances.net_income
+    denominator: gl_balances.equity
+    denominator_aggregation: avg

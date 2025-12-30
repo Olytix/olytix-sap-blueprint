@@ -1,0 +1,532 @@
+cubes:
+  # =============================================================
+  # ASSET BALANCES CUBE
+  # =============================================================
+
+  - name: asset_balances
+    title: Asset Balances
+    description: |
+      Fixed asset values by depreciation area and period.
+      Contains acquisition values, depreciation, and net book values.
+      Use for asset register, balance sheet reporting, and NBV analysis.
+
+    sql_table: fi_gold.fact_asset_balances
+
+    joins:
+      - name: asset
+        sql: "{CUBE}.asset_key = {asset}.asset_key"
+        relationship: belongs_to
+
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+    measures:
+      # Acquisition Values
+      - name: acquisition_value
+        title: Acquisition Value
+        type: sum
+        sql: acquisition_value
+        format: currency
+        description: Cumulative acquisition/capitalized value
+
+      - name: acquisition_value_period
+        title: Period Acquisitions
+        type: sum
+        sql: acquisition_value_period
+        format: currency
+        description: Acquisitions posted in period
+
+      - name: retirement_value_period
+        title: Period Retirements
+        type: sum
+        sql: retirement_value_period
+        format: currency
+        description: Retirements in period
+
+      - name: transfer_value_period
+        title: Period Transfers
+        type: sum
+        sql: transfer_value_period
+        format: currency
+        description: Transfers in/out in period
+
+      - name: revaluation_value
+        title: Revaluation
+        type: sum
+        sql: revaluation_value
+        format: currency
+        description: Cumulative revaluation adjustments
+
+      # Depreciation Values
+      - name: planned_depreciation
+        title: Cumulative Planned Depreciation
+        type: sum
+        sql: planned_depreciation
+        format: currency
+        description: Total planned depreciation to date
+
+      - name: depreciation_period
+        title: Period Depreciation
+        type: sum
+        sql: depreciation_period
+        format: currency
+        description: Depreciation posted in period
+
+      - name: unplanned_depreciation
+        title: Unplanned Depreciation
+        type: sum
+        sql: unplanned_depreciation
+        format: currency
+        description: Cumulative unplanned/impairment
+
+      - name: accumulated_depreciation
+        title: Accumulated Depreciation
+        type: sum
+        sql: accumulated_depreciation
+        format: currency
+        description: Total accumulated depreciation
+
+      # Net Book Value
+      - name: net_book_value
+        title: Net Book Value
+        type: sum
+        sql: net_book_value
+        format: currency
+        description: Current net book value
+
+      - name: gross_book_value
+        title: Gross Book Value
+        type: number
+        sql: "{acquisition_value} + {revaluation_value}"
+        format: currency
+        description: Gross value before depreciation
+
+      # Asset Counts
+      - name: asset_count
+        title: Asset Count
+        type: count_distinct
+        sql: "{asset}.asset_number"
+        description: Number of unique assets
+
+      - name: active_asset_count
+        title: Active Asset Count
+        type: count_distinct
+        sql: "{asset}.asset_number"
+        filters:
+          - sql: "{asset}.is_active = true"
+        description: Number of active assets
+
+      # Average Values
+      - name: avg_acquisition_value
+        title: Avg Acquisition Value
+        type: number
+        sql: "{acquisition_value} / NULLIF({asset_count}, 0)"
+        format: currency
+
+      - name: avg_net_book_value
+        title: Avg Net Book Value
+        type: number
+        sql: "{net_book_value} / NULLIF({asset_count}, 0)"
+        format: currency
+
+      # Depreciation Metrics
+      - name: depreciation_rate
+        title: Depreciation Rate %
+        type: number
+        sql: "{accumulated_depreciation} * 100.0 / NULLIF({acquisition_value}, 0)"
+        format: percent
+        description: Percentage of assets depreciated
+
+      - name: avg_remaining_life
+        title: Avg Remaining Life (Months)
+        type: avg
+        sql: remaining_life_months
+
+    dimensions:
+      - name: depreciation_area
+        title: Depreciation Area
+        sql: depreciation_area
+        type: string
+
+      - name: currency
+        title: Currency
+        sql: currency
+        type: string
+
+    segments:
+      - name: active_assets
+        title: Active Assets Only
+        sql: "{asset}.is_active = true"
+
+      - name: retired_assets
+        title: Retired Assets
+        sql: "{asset}.is_retired = true"
+
+      - name: fully_depreciated
+        title: Fully Depreciated
+        sql: "{CUBE}.net_book_value <= 0"
+
+      - name: book_depreciation
+        title: Book Depreciation Area
+        sql: "{CUBE}.depreciation_area = '01'"
+
+    pre_aggregations:
+      - name: asset_values_by_class
+        measures:
+          - acquisition_value
+          - accumulated_depreciation
+          - net_book_value
+          - asset_count
+        dimensions:
+          - asset.asset_class
+          - asset.asset_class_name
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+        refresh_key:
+          every: 1 hour
+
+      - name: asset_values_by_cost_center
+        measures:
+          - acquisition_value
+          - accumulated_depreciation
+          - net_book_value
+          - depreciation_period
+        dimensions:
+          - asset.cost_center
+          - asset.profit_center
+          - fiscal_period.fiscal_year
+        refresh_key:
+          every: 1 day
+
+  # =============================================================
+  # ASSET TRANSACTIONS CUBE
+  # =============================================================
+
+  - name: asset_transactions
+    title: Asset Transactions
+    description: |
+      Fixed asset transaction line items.
+      All movements including acquisitions, depreciation, transfers,
+      retirements, and revaluations.
+
+    sql_table: fi_gold.fact_asset_transactions
+
+    joins:
+      - name: asset
+        sql: "{CUBE}.asset_key = {asset}.asset_key"
+        relationship: belongs_to
+
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: cost_center
+        sql: "{CUBE}.cost_center_key = {cost_center}.cost_center_key"
+        relationship: belongs_to
+
+      - name: vendor
+        sql: "{CUBE}.vendor_key = {vendor}.vendor_key"
+        relationship: belongs_to
+
+      - name: customer
+        sql: "{CUBE}.customer_key = {customer}.customer_key"
+        relationship: belongs_to
+
+      - name: document_type
+        sql: "{CUBE}.doc_type_key = {document_type}.doc_type_key"
+        relationship: belongs_to
+
+    measures:
+      # Transaction Amounts
+      - name: transaction_amount
+        title: Transaction Amount
+        type: sum
+        sql: amount
+        format: currency
+        description: Total transaction amount
+
+      - name: acquisition_amount
+        title: Acquisition Amount
+        type: sum
+        sql: amount
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Acquisition'"
+        format: currency
+
+      - name: depreciation_amount
+        title: Depreciation Amount
+        type: sum
+        sql: "ABS(amount)"
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Depreciation'"
+        format: currency
+
+      - name: retirement_amount
+        title: Retirement Amount
+        type: sum
+        sql: "ABS(amount)"
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Retirement'"
+        format: currency
+
+      - name: transfer_amount
+        title: Transfer Amount
+        type: sum
+        sql: amount
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Transfer'"
+        format: currency
+
+      - name: revaluation_amount
+        title: Revaluation Amount
+        type: sum
+        sql: amount
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Revaluation'"
+        format: currency
+
+      # Transaction Counts
+      - name: transaction_count
+        title: Transaction Count
+        type: count
+        sql: transaction_key
+        description: Number of transactions
+
+      - name: acquisition_count
+        title: Acquisition Count
+        type: count
+        sql: transaction_key
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Acquisition'"
+
+      - name: retirement_count
+        title: Retirement Count
+        type: count
+        sql: transaction_key
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Retirement'"
+
+      - name: transfer_count
+        title: Transfer Count
+        type: count
+        sql: transaction_key
+        filters:
+          - sql: "{CUBE}.transaction_category = 'Transfer'"
+
+      # Quantity
+      - name: quantity
+        title: Quantity
+        type: sum
+        sql: quantity
+        description: Transaction quantity (for partial movements)
+
+    dimensions:
+      - name: document_number
+        title: Document Number
+        sql: document_number
+        type: string
+
+      - name: line_item
+        title: Line Item
+        sql: line_item
+        type: number
+
+      - name: posting_date
+        title: Posting Date
+        sql: posting_date
+        type: time
+
+      - name: document_date
+        title: Document Date
+        sql: document_date
+        type: time
+
+      - name: transaction_type
+        title: Transaction Type Code
+        sql: transaction_type
+        type: string
+        description: SAP transaction type (BWASL)
+
+      - name: transaction_type_name
+        title: Transaction Type
+        sql: transaction_type_name
+        type: string
+
+      - name: transaction_category
+        title: Transaction Category
+        sql: transaction_category
+        type: string
+        description: Acquisition/Depreciation/Retirement/Transfer
+
+      - name: reference
+        title: Reference
+        sql: reference
+        type: string
+
+      - name: text
+        title: Transaction Text
+        sql: text
+        type: string
+
+      - name: currency
+        title: Currency
+        sql: currency
+        type: string
+
+      - name: depreciation_area
+        title: Depreciation Area
+        sql: depreciation_area
+        type: string
+
+    segments:
+      - name: acquisitions
+        title: Acquisitions Only
+        sql: "{CUBE}.transaction_category = 'Acquisition'"
+
+      - name: depreciation
+        title: Depreciation Only
+        sql: "{CUBE}.transaction_category = 'Depreciation'"
+
+      - name: retirements
+        title: Retirements Only
+        sql: "{CUBE}.transaction_category = 'Retirement'"
+
+      - name: transfers
+        title: Transfers Only
+        sql: "{CUBE}.transaction_category = 'Transfer'"
+
+      - name: current_year
+        title: Current Year
+        sql: "{fiscal_period}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE)"
+
+    pre_aggregations:
+      - name: transactions_by_category
+        measures:
+          - transaction_amount
+          - transaction_count
+        dimensions:
+          - transaction_category
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+          - company_code.company_code
+        time_dimension: posting_date
+        granularity: month
+        refresh_key:
+          every: 1 hour
+
+  # =============================================================
+  # DEPRECIATION FORECAST CUBE
+  # =============================================================
+
+  - name: depreciation_forecast
+    title: Depreciation Forecast
+    description: |
+      Future depreciation projections by period.
+      Use for budgeting, planning, and expense forecasting.
+
+    sql_table: fi_gold.fact_asset_depreciation_forecast
+
+    joins:
+      - name: asset
+        sql: "{CUBE}.asset_key = {asset}.asset_key"
+        relationship: belongs_to
+
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+    measures:
+      - name: forecast_depreciation
+        title: Forecast Depreciation
+        type: sum
+        sql: forecast_depreciation
+        format: currency
+        description: Projected depreciation for period
+
+      - name: cumulative_depreciation
+        title: Cumulative Depreciation
+        type: sum
+        sql: cumulative_depreciation
+        format: currency
+        description: Cumulative depreciation through period
+
+      - name: projected_nbv
+        title: Projected NBV
+        type: sum
+        sql: projected_nbv
+        format: currency
+        description: Projected net book value at period end
+
+      - name: asset_count
+        title: Asset Count
+        type: count_distinct
+        sql: "{asset}.asset_number"
+
+      - name: avg_forecast_depreciation
+        title: Avg Forecast Depreciation
+        type: number
+        sql: "{forecast_depreciation} / NULLIF({asset_count}, 0)"
+        format: currency
+
+    dimensions:
+      - name: fiscal_year
+        title: Fiscal Year
+        sql: fiscal_year
+        type: number
+
+      - name: fiscal_period
+        title: Fiscal Period
+        sql: fiscal_period
+        type: number
+
+      - name: depreciation_area
+        title: Depreciation Area
+        sql: depreciation_area
+        type: string
+
+      - name: currency
+        title: Currency
+        sql: currency
+        type: string
+
+      - name: as_of_date
+        title: As-of Date
+        sql: as_of_date
+        type: time
+        description: Date when forecast was calculated
+
+    segments:
+      - name: next_12_months
+        title: Next 12 Months
+        sql: "{CUBE}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE) OR ({CUBE}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE) + 1 AND {CUBE}.fiscal_period <= EXTRACT(MONTH FROM CURRENT_DATE))"
+
+      - name: current_year
+        title: Current Year
+        sql: "{CUBE}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE)"
+
+      - name: next_year
+        title: Next Year
+        sql: "{CUBE}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE) + 1"
+
+    pre_aggregations:
+      - name: forecast_by_asset_class
+        measures:
+          - forecast_depreciation
+          - projected_nbv
+          - asset_count
+        dimensions:
+          - asset.asset_class
+          - asset.asset_class_name
+          - fiscal_year
+          - fiscal_period
+        refresh_key:
+          every: 1 day

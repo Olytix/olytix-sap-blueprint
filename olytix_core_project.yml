@@ -1,0 +1,32 @@
+name: sap_finance_analytics
+version: "1.0.0"
+profile: default
+description: |
+  SAP Finance Analytics Demo for Olytix Core.
+
+  This project demonstrates enterprise financial analytics using the semantic layer
+  with SAP FI module data covering:
+  - General Ledger (GL) - Chart of accounts, journal entries, balances
+  - Accounts Receivable (AR) - Customer invoices, payments, aging
+  - Accounts Payable (AP) - Vendor invoices, payments, aging
+  - Fixed Assets (FA) - Asset master, depreciation, transactions
+
+# Path configuration
+model_paths:
+  - models
+source_paths:
+  - sources
+cube_paths:
+  - cubes
+metric_paths:
+  - metrics
+semantic_model_paths:
+  - semantic_models
+
+# Default model configuration
+config:
+  materialized: view
+  schema: finance
+
+# Warehouse connection (configured via environment variables)
+# OLYTIX_WAREHOUSE_DB__HOST, OLYTIX_WAREHOUSE_DB__DATABASE, etc.

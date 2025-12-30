@@ -1,0 +1,440 @@
+semantic_models:
+  # =============================================================
+  # BALANCE SHEET SEMANTIC MODEL
+  # =============================================================
+
+  - name: balance_sheet
+    title: Balance Sheet
+    description: |
+      Unified semantic model for balance sheet reporting.
+      Provides hierarchical account structure for assets, liabilities,
+      and equity with period-over-period comparisons.
+
+    table: fi_gold.fact_gl_balances
+
+    entities:
+      - name: balance_record
+        type: primary
+        keys:
+          - balance_key
+
+      - name: company
+        type: foreign
+        keys:
+          - company_code_key
+        join:
+          to: fi_gold.dim_company_code
+          on: company_code_key = company_code_key
+
+      - name: period
+        type: foreign
+        keys:
+          - fiscal_period_key
+        join:
+          to: fi_gold.dim_fiscal_period
+          on: fiscal_period_key = fiscal_period_key
+
+      - name: account
+        type: foreign
+        keys:
+          - gl_account_key
+        join:
+          to: fi_gold.dim_gl_account
+          on: gl_account_key = gl_account_key
+
+    measures:
+      - name: total_assets
+        title: Total Assets
+        description: Sum of all asset account balances
+        type: sum
+        expr: "CASE WHEN account.is_balance_sheet AND account.account_type = 'Asset' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, assets]
+
+      - name: current_assets
+        title: Current Assets
+        description: Sum of current asset accounts
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Current Assets' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, assets, current]
+
+      - name: fixed_assets
+        title: Fixed Assets
+        description: Sum of fixed asset accounts (net of depreciation)
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Fixed Assets' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, assets, fixed]
+
+      - name: total_liabilities
+        title: Total Liabilities
+        description: Sum of all liability account balances
+        type: sum
+        expr: "CASE WHEN account.is_balance_sheet AND account.account_type = 'Liability' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, liabilities]
+
+      - name: current_liabilities
+        title: Current Liabilities
+        description: Sum of current liability accounts
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Current Liabilities' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, liabilities, current]
+
+      - name: long_term_liabilities
+        title: Long-Term Liabilities
+        description: Sum of long-term liability accounts
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Long-Term Liabilities' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, liabilities, long_term]
+
+      - name: total_equity
+        title: Total Equity
+        description: Sum of all equity account balances
+        type: sum
+        expr: "CASE WHEN account.is_balance_sheet AND account.account_type = 'Equity' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, equity]
+
+      - name: retained_earnings
+        title: Retained Earnings
+        description: Retained earnings balance
+        type: sum
+        expr: "CASE WHEN account.fs_item = 'Retained Earnings' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [balance_sheet, equity]
+
+    dimensions:
+      - name: company_code
+        title: Company Code
+        type: string
+        entity: company
+        expr: company_code
+
+      - name: company_name
+        title: Company Name
+        type: string
+        entity: company
+        expr: company_name
+
+      - name: fiscal_year
+        title: Fiscal Year
+        type: number
+        entity: period
+        expr: fiscal_year
+
+      - name: fiscal_period
+        title: Fiscal Period
+        type: number
+        entity: period
+        expr: fiscal_period
+
+      - name: period_name
+        title: Period Name
+        type: string
+        entity: period
+        expr: period_name
+
+      - name: gl_account
+        title: GL Account
+        type: string
+        entity: account
+        expr: gl_account
+
+      - name: account_name
+        title: Account Name
+        type: string
+        entity: account
+        expr: gl_account_name
+
+      - name: account_type
+        title: Account Type
+        type: string
+        entity: account
+        expr: account_type
+
+      - name: fs_level_1
+        title: FS Level 1
+        type: string
+        entity: account
+        expr: fs_item_hierarchy_l1
+
+      - name: fs_level_2
+        title: FS Level 2
+        type: string
+        entity: account
+        expr: fs_item_hierarchy_l2
+
+      - name: fs_level_3
+        title: FS Level 3
+        type: string
+        entity: account
+        expr: fs_item_hierarchy_l3
+
+    segments:
+      - name: balance_sheet_only
+        title: Balance Sheet Accounts
+        sql: "{account}.is_balance_sheet = true"
+
+      - name: current_period
+        title: Current Period
+        sql: "{period}.is_current_period = true"
+
+  # =============================================================
+  # INCOME STATEMENT SEMANTIC MODEL
+  # =============================================================
+
+  - name: income_statement
+    title: Income Statement
+    description: |
+      Unified semantic model for P&L/income statement reporting.
+      Provides revenue, expenses, and profitability analysis
+      with cost center and profit center dimensions.
+
+    table: fi_gold.fact_gl_balances
+
+    entities:
+      - name: balance_record
+        type: primary
+        keys:
+          - balance_key
+
+      - name: company
+        type: foreign
+        keys:
+          - company_code_key
+        join:
+          to: fi_gold.dim_company_code
+          on: company_code_key = company_code_key
+
+      - name: period
+        type: foreign
+        keys:
+          - fiscal_period_key
+        join:
+          to: fi_gold.dim_fiscal_period
+          on: fiscal_period_key = fiscal_period_key
+
+      - name: account
+        type: foreign
+        keys:
+          - gl_account_key
+        join:
+          to: fi_gold.dim_gl_account
+          on: gl_account_key = gl_account_key
+
+      - name: cost_center
+        type: foreign
+        keys:
+          - cost_center_key
+        join:
+          to: fi_gold.dim_cost_center
+          on: cost_center_key = cost_center_key
+
+      - name: profit_center
+        type: foreign
+        keys:
+          - profit_center_key
+        join:
+          to: fi_gold.dim_profit_center
+          on: profit_center_key = profit_center_key
+
+    measures:
+      - name: revenue
+        title: Revenue
+        description: Total revenue (sales)
+        type: sum
+        expr: "CASE WHEN account.account_type = 'Revenue' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [income_statement, revenue]
+
+      - name: cost_of_sales
+        title: Cost of Sales
+        description: Cost of goods sold
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Cost of Sales' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [income_statement, cogs]
+
+      - name: gross_profit
+        title: Gross Profit
+        description: Revenue minus cost of sales
+        type: derived
+        expr: revenue - cost_of_sales
+        format: currency
+        tags: [income_statement, profitability]
+
+      - name: operating_expenses
+        title: Operating Expenses
+        description: Total operating expenses
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Operating Expenses' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [income_statement, expenses]
+
+      - name: operating_income
+        title: Operating Income (EBIT)
+        description: Earnings before interest and taxes
+        type: derived
+        expr: revenue - cost_of_sales - operating_expenses
+        format: currency
+        tags: [income_statement, profitability]
+
+      - name: interest_expense
+        title: Interest Expense
+        description: Interest and finance charges
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l2 = 'Interest Expense' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [income_statement, interest]
+
+      - name: other_income
+        title: Other Income/Expense
+        description: Non-operating income and expenses
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l1 = 'Other Income' THEN ABS(closing_balance_lc) ELSE 0 END"
+        format: currency
+        tags: [income_statement, other]
+
+      - name: income_before_tax
+        title: Income Before Tax
+        description: Profit before income taxes
+        type: derived
+        expr: revenue - cost_of_sales - operating_expenses + other_income - interest_expense
+        format: currency
+        tags: [income_statement, profitability]
+
+      - name: income_tax
+        title: Income Tax Expense
+        description: Income tax provision
+        type: sum
+        expr: "CASE WHEN account.fs_hierarchy_l2 = 'Income Tax' THEN closing_balance_lc ELSE 0 END"
+        format: currency
+        tags: [income_statement, tax]
+
+      - name: net_income
+        title: Net Income
+        description: Profit after all expenses and taxes
+        type: derived
+        expr: revenue - cost_of_sales - operating_expenses + other_income - interest_expense - income_tax
+        format: currency
+        tags: [income_statement, profitability, kpi]
+
+      - name: gross_margin_pct
+        title: Gross Margin %
+        description: Gross profit as percentage of revenue
+        type: derived
+        expr: "(revenue - cost_of_sales) * 100.0 / NULLIF(revenue, 0)"
+        format: percent
+        tags: [income_statement, profitability, kpi]
+
+      - name: operating_margin_pct
+        title: Operating Margin %
+        description: Operating income as percentage of revenue
+        type: derived
+        expr: "(revenue - cost_of_sales - operating_expenses) * 100.0 / NULLIF(revenue, 0)"
+        format: percent
+        tags: [income_statement, profitability, kpi]
+
+      - name: net_margin_pct
+        title: Net Margin %
+        description: Net income as percentage of revenue
+        type: derived
+        expr: "net_income * 100.0 / NULLIF(revenue, 0)"
+        format: percent
+        tags: [income_statement, profitability, kpi]
+
+    dimensions:
+      - name: company_code
+        title: Company Code
+        type: string
+        entity: company
+        expr: company_code
+
+      - name: company_name
+        title: Company Name
+        type: string
+        entity: company
+        expr: company_name
+
+      - name: fiscal_year
+        title: Fiscal Year
+        type: number
+        entity: period
+        expr: fiscal_year
+
+      - name: fiscal_period
+        title: Fiscal Period
+        type: number
+        entity: period
+        expr: fiscal_period
+
+      - name: period_name
+        title: Period Name
+        type: string
+        entity: period
+        expr: period_name
+
+      - name: quarter
+        title: Quarter
+        type: string
+        entity: period
+        expr: quarter
+
+      - name: cost_center
+        title: Cost Center
+        type: string
+        entity: cost_center
+        expr: cost_center
+
+      - name: cost_center_name
+        title: Cost Center Name
+        type: string
+        entity: cost_center
+        expr: cost_center_name
+
+      - name: profit_center
+        title: Profit Center
+        type: string
+        entity: profit_center
+        expr: profit_center
+
+      - name: profit_center_name
+        title: Profit Center Name
+        type: string
+        entity: profit_center
+        expr: profit_center_name
+
+      - name: segment
+        title: Segment
+        type: string
+        entity: profit_center
+        expr: segment
+
+      - name: fs_level_1
+        title: FS Level 1
+        type: string
+        entity: account
+        expr: fs_item_hierarchy_l1
+
+      - name: fs_level_2
+        title: FS Level 2
+        type: string
+        entity: account
+        expr: fs_item_hierarchy_l2
+
+    segments:
+      - name: pl_accounts_only
+        title: P&L Accounts Only
+        sql: "{account}.is_pl_account = true"
+
+      - name: current_year
+        title: Current Year
+        sql: "{period}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE)"
+
+      - name: ytd
+        title: Year to Date
+        sql: "{period}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE) AND {period}.fiscal_period <= EXTRACT(MONTH FROM CURRENT_DATE)"

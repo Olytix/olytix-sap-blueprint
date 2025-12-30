@@ -1,0 +1,663 @@
+cubes:
+  # =============================================================
+  # AP LINE ITEMS CUBE
+  # =============================================================
+
+  - name: ap_line_items
+    title: AP Line Items
+    description: |
+      Accounts payable line items for vendor analysis.
+      Contains open and cleared vendor items with payment planning.
+      Use for AP aging, payment optimization, and vendor analysis.
+
+    sql_table: fi_gold.fact_ap_line_items
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: vendor
+        sql: "{CUBE}.vendor_key = {vendor}.vendor_key"
+        relationship: belongs_to
+
+      - name: gl_account
+        sql: "{CUBE}.gl_account_key = {gl_account}.gl_account_key"
+        relationship: belongs_to
+
+      - name: payment_terms
+        sql: "{CUBE}.payment_terms_key = {payment_terms}.payment_terms_key"
+        relationship: belongs_to
+
+      - name: document_type
+        sql: "{CUBE}.doc_type_key = {document_type}.doc_type_key"
+        relationship: belongs_to
+
+    measures:
+      # Amount Measures
+      - name: ap_amount
+        title: AP Amount
+        type: sum
+        sql: amount_lc
+        format: currency
+        description: Total AP amount in local currency
+
+      - name: ap_amount_tc
+        title: AP Amount (Trans. Currency)
+        type: sum
+        sql: amount_tc
+        format: currency
+
+      - name: credit_amount
+        title: Invoice Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'H' THEN ABS(amount_lc) ELSE 0 END"
+        format: currency
+        description: Total vendor invoice amount
+
+      - name: debit_amount
+        title: Debit Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'S' THEN amount_lc ELSE 0 END"
+        format: currency
+        description: Total debit (payment/debit memo) amount
+
+      # Open Items
+      - name: open_ap_amount
+        title: Open AP Amount
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true"
+        format: currency
+        description: Open payables amount
+
+      - name: overdue_amount
+        title: Overdue Amount
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.is_overdue = true"
+        format: currency
+        description: Overdue payables amount
+
+      # Aging Buckets
+      - name: current_amount
+        title: Current (Not Yet Due)
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = 'Current'"
+        format: currency
+
+      - name: bucket_1_30
+        title: 1-30 Days Overdue
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '1-30'"
+        format: currency
+
+      - name: bucket_31_60
+        title: 31-60 Days Overdue
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '31-60'"
+        format: currency
+
+      - name: bucket_61_90
+        title: 61-90 Days Overdue
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '61-90'"
+        format: currency
+
+      - name: bucket_over_90
+        title: Over 90 Days Overdue
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.aging_bucket = '>90'"
+        format: currency
+
+      # Cash Discount Analysis
+      - name: discount_eligible_amount
+        title: Discount Eligible Amount
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.discount_eligible = true"
+        format: currency
+        description: Amount still eligible for cash discount
+
+      - name: potential_discount
+        title: Potential Cash Discount
+        type: sum
+        sql: discount_amount
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.discount_eligible = true"
+        format: currency
+        description: Potential discount if paid in time
+
+      - name: withholding_tax_amount
+        title: Withholding Tax
+        type: sum
+        sql: withholding_tax_amount
+        format: currency
+
+      # Blocked Items
+      - name: blocked_amount
+        title: Blocked Amount
+        type: sum
+        sql: "ABS(amount_lc)"
+        filters:
+          - sql: "{CUBE}.is_blocked = true"
+        format: currency
+        description: Amount blocked for payment
+
+      # Counts
+      - name: invoice_count
+        title: Invoice Count
+        type: count_distinct
+        sql: document_number
+        filters:
+          - sql: "{CUBE}.debit_credit = 'H'"
+        description: Number of vendor invoices
+
+      - name: open_invoice_count
+        title: Open Invoice Count
+        type: count_distinct
+        sql: document_number
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.debit_credit = 'H'"
+        description: Number of open invoices
+
+      - name: vendor_count
+        title: Vendor Count
+        type: count_distinct
+        sql: "{vendor}.vendor_id"
+        description: Number of unique vendors
+
+      # Average Measures
+      - name: avg_days_overdue
+        title: Avg Days Overdue
+        type: avg
+        sql: days_overdue
+        filters:
+          - sql: "{CUBE}.is_overdue = true"
+        description: Average days past due
+
+      - name: avg_days_until_due
+        title: Avg Days Until Due
+        type: avg
+        sql: days_until_due
+        filters:
+          - sql: "{CUBE}.is_open = true AND {CUBE}.days_until_due > 0"
+        description: Average days until payment due
+
+      - name: avg_invoice_amount
+        title: Avg Invoice Amount
+        type: number
+        sql: "{ap_amount} / NULLIF({invoice_count}, 0)"
+        format: currency
+
+    dimensions:
+      - name: document_number
+        title: Document Number
+        sql: document_number
+        type: string
+
+      - name: line_item
+        title: Line Item
+        sql: line_item
+        type: number
+
+      - name: posting_date
+        title: Posting Date
+        sql: posting_date
+        type: time
+
+      - name: document_date
+        title: Invoice Date
+        sql: document_date
+        type: time
+
+      - name: baseline_date
+        title: Baseline Date
+        sql: baseline_date
+        type: time
+
+      - name: due_date
+        title: Due Date
+        sql: due_date
+        type: time
+
+      - name: discount_due_date
+        title: Discount Due Date
+        sql: discount_due_date
+        type: time
+
+      - name: invoice_reference
+        title: Vendor Invoice Ref
+        sql: invoice_reference
+        type: string
+
+      - name: po_reference
+        title: PO Reference
+        sql: po_reference
+        type: string
+
+      - name: text
+        title: Item Text
+        sql: text
+        type: string
+
+      - name: debit_credit
+        title: Debit/Credit
+        sql: debit_credit
+        type: string
+
+      - name: currency_tc
+        title: Currency
+        sql: currency_tc
+        type: string
+
+      - name: payment_method
+        title: Payment Method
+        sql: payment_method
+        type: string
+
+      - name: payment_block
+        title: Payment Block
+        sql: payment_block
+        type: string
+
+      - name: aging_bucket
+        title: Aging Bucket
+        sql: aging_bucket
+        type: string
+
+      - name: days_overdue
+        title: Days Overdue
+        sql: days_overdue
+        type: number
+
+      - name: days_until_due
+        title: Days Until Due
+        sql: days_until_due
+        type: number
+
+      - name: is_open
+        title: Is Open
+        sql: is_open
+        type: boolean
+
+      - name: is_overdue
+        title: Is Overdue
+        sql: is_overdue
+        type: boolean
+
+      - name: is_blocked
+        title: Is Blocked
+        sql: is_blocked
+        type: boolean
+
+      - name: discount_eligible
+        title: Discount Eligible
+        sql: discount_eligible
+        type: boolean
+
+    segments:
+      - name: open_items
+        title: Open Items Only
+        sql: "{CUBE}.is_open = true"
+
+      - name: due_this_week
+        title: Due This Week
+        sql: "{CUBE}.is_open = true AND {CUBE}.days_until_due BETWEEN 0 AND 7"
+
+      - name: discount_opportunity
+        title: Discount Opportunity
+        sql: "{CUBE}.is_open = true AND {CUBE}.discount_eligible = true"
+
+      - name: blocked_items
+        title: Blocked for Payment
+        sql: "{CUBE}.is_blocked = true"
+
+      - name: overdue_items
+        title: Overdue Items
+        sql: "{CUBE}.is_open = true AND {CUBE}.is_overdue = true"
+
+    pre_aggregations:
+      - name: ap_by_vendor
+        measures:
+          - ap_amount
+          - open_ap_amount
+          - overdue_amount
+          - invoice_count
+        dimensions:
+          - vendor.vendor_id
+          - vendor.vendor_name
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+        refresh_key:
+          every: 1 hour
+
+      - name: ap_aging
+        measures:
+          - current_amount
+          - bucket_1_30
+          - bucket_31_60
+          - bucket_61_90
+          - bucket_over_90
+          - discount_eligible_amount
+          - potential_discount
+        dimensions:
+          - vendor.vendor_id
+          - company_code.company_code
+        refresh_key:
+          every: 1 hour
+
+  # =============================================================
+  # AP PAYMENTS CUBE
+  # =============================================================
+
+  - name: ap_payments
+    title: AP Payments
+    description: |
+      Vendor payment transactions for cash flow analysis.
+      Track outgoing payments and payment optimization.
+
+    sql_table: fi_gold.fact_ap_payments
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: vendor
+        sql: "{CUBE}.vendor_key = {vendor}.vendor_key"
+        relationship: belongs_to
+
+    measures:
+      - name: payment_amount
+        title: Payment Amount
+        type: sum
+        sql: payment_amount_lc
+        format: currency
+        description: Total payment amount paid
+
+      - name: payment_amount_tc
+        title: Payment Amount (Trans. Currency)
+        type: sum
+        sql: payment_amount_tc
+        format: currency
+
+      - name: cash_discount_taken
+        title: Cash Discount Taken
+        type: sum
+        sql: cash_discount_taken
+        format: currency
+        description: Total cash discounts captured
+
+      - name: withholding_tax_amount
+        title: Withholding Tax Withheld
+        type: sum
+        sql: withholding_tax_amount
+        format: currency
+
+      - name: payment_count
+        title: Payment Count
+        type: count_distinct
+        sql: payment_document
+        description: Number of payment transactions
+
+      - name: invoices_cleared
+        title: Invoices Cleared
+        type: sum
+        sql: invoices_cleared_count
+        description: Total invoices cleared by payments
+
+      - name: voided_payment_count
+        title: Voided Payments
+        type: count_distinct
+        sql: payment_document
+        filters:
+          - sql: "{CUBE}.is_voided = true"
+
+      - name: avg_payment_amount
+        title: Avg Payment Amount
+        type: number
+        sql: "{payment_amount} / NULLIF({payment_count}, 0)"
+        format: currency
+
+      - name: discount_capture_rate
+        title: Discount Capture Rate %
+        type: number
+        sql: "{cash_discount_taken} * 100.0 / NULLIF({payment_amount}, 0)"
+        format: percent
+        description: Percentage of payments with discount captured
+
+      - name: effective_payment_rate
+        title: Effective Payment Rate %
+        type: number
+        sql: "({payment_amount} - {cash_discount_taken}) * 100.0 / NULLIF({payment_amount}, 0)"
+        format: percent
+        description: Effective rate paid after discounts
+
+    dimensions:
+      - name: payment_document
+        title: Payment Document
+        sql: payment_document
+        type: string
+
+      - name: payment_date
+        title: Payment Date
+        sql: payment_date
+        type: time
+
+      - name: value_date
+        title: Value Date
+        sql: value_date
+        type: time
+
+      - name: payment_method
+        title: Payment Method
+        sql: payment_method
+        type: string
+        description: Check, Wire, ACH, etc.
+
+      - name: bank_account
+        title: Bank Account
+        sql: bank_account
+        type: string
+
+      - name: currency_tc
+        title: Currency
+        sql: currency_tc
+        type: string
+
+      - name: check_number
+        title: Check Number
+        sql: check_number
+        type: string
+
+      - name: payment_run_id
+        title: Payment Run ID
+        sql: payment_run_id
+        type: string
+
+      - name: is_partial_payment
+        title: Is Partial Payment
+        sql: is_partial_payment
+        type: boolean
+
+      - name: is_voided
+        title: Is Voided
+        sql: is_voided
+        type: boolean
+
+    segments:
+      - name: wire_transfers
+        title: Wire Transfers
+        sql: "{CUBE}.payment_method = 'Wire'"
+
+      - name: check_payments
+        title: Check Payments
+        sql: "{CUBE}.payment_method = 'Check'"
+
+      - name: with_discount
+        title: Payments with Discount
+        sql: "{CUBE}.cash_discount_taken > 0"
+
+    pre_aggregations:
+      - name: daily_payments
+        measures:
+          - payment_amount
+          - cash_discount_taken
+          - payment_count
+        time_dimension: payment_date
+        granularity: day
+        refresh_key:
+          every: 1 hour
+
+      - name: payments_by_method
+        measures:
+          - payment_amount
+          - payment_count
+        dimensions:
+          - payment_method
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+        refresh_key:
+          every: 1 day
+
+  # =============================================================
+  # AP AGING SNAPSHOT CUBE
+  # =============================================================
+
+  - name: ap_aging_snapshot
+    title: AP Aging Snapshot
+    description: |
+      Point-in-time AP aging snapshots for cash flow planning.
+      Use for payment forecasting and working capital analysis.
+
+    sql_table: fi_gold.fact_ap_aging_snapshot
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: vendor
+        sql: "{CUBE}.vendor_key = {vendor}.vendor_key"
+        relationship: belongs_to
+
+    measures:
+      - name: total_ap_balance
+        title: Total AP Balance
+        type: sum
+        sql: total_ap_balance
+        format: currency
+
+      - name: current_amount
+        title: Current
+        type: sum
+        sql: current_amount
+        format: currency
+
+      - name: bucket_1_30
+        title: 1-30 Days
+        type: sum
+        sql: bucket_1_30
+        format: currency
+
+      - name: bucket_31_60
+        title: 31-60 Days
+        type: sum
+        sql: bucket_31_60
+        format: currency
+
+      - name: bucket_61_90
+        title: 61-90 Days
+        type: sum
+        sql: bucket_61_90
+        format: currency
+
+      - name: bucket_over_90
+        title: >90 Days
+        type: sum
+        sql: bucket_over_90
+        format: currency
+
+      - name: discount_eligible_amount
+        title: Discount Eligible
+        type: sum
+        sql: discount_eligible_amount
+        format: currency
+
+      - name: potential_discount
+        title: Potential Discount
+        type: sum
+        sql: potential_discount
+        format: currency
+
+      - name: debit_balance
+        title: Debit Balance (Prepayments)
+        type: sum
+        sql: debit_balance
+        format: currency
+
+      - name: total_overdue
+        title: Total Overdue
+        type: number
+        sql: "{bucket_1_30} + {bucket_31_60} + {bucket_61_90} + {bucket_over_90}"
+        format: currency
+
+      - name: overdue_percentage
+        title: Overdue %
+        type: number
+        sql: "{total_overdue} * 100.0 / NULLIF({total_ap_balance}, 0)"
+        format: percent
+
+      - name: discount_opportunity_pct
+        title: Discount Opportunity %
+        type: number
+        sql: "{discount_eligible_amount} * 100.0 / NULLIF({total_ap_balance}, 0)"
+        format: percent
+
+    dimensions:
+      - name: snapshot_date
+        title: Snapshot Date
+        sql: snapshot_date
+        type: time
+
+      - name: currency
+        title: Currency
+        sql: currency
+        type: string
+
+    pre_aggregations:
+      - name: weekly_aging_trend
+        measures:
+          - total_ap_balance
+          - current_amount
+          - bucket_1_30
+          - bucket_31_60
+          - bucket_61_90
+          - bucket_over_90
+          - discount_eligible_amount
+        time_dimension: snapshot_date
+        granularity: week
+        refresh_key:
+          every: 1 day

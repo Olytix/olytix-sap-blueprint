@@ -1,0 +1,406 @@
+cubes:
+  # =============================================================
+  # GL LINE ITEMS CUBE
+  # =============================================================
+
+  - name: gl_line_items
+    title: GL Line Items
+    description: |
+      General ledger line items for detailed transaction analysis.
+      Contains all FI postings with full account assignment details.
+      Use for drill-down analysis and transaction-level reporting.
+
+    sql_table: fi_gold.fact_gl_line_items
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: gl_account
+        sql: "{CUBE}.gl_account_key = {gl_account}.gl_account_key"
+        relationship: belongs_to
+
+      - name: cost_center
+        sql: "{CUBE}.cost_center_key = {cost_center}.cost_center_key"
+        relationship: belongs_to
+
+      - name: profit_center
+        sql: "{CUBE}.profit_center_key = {profit_center}.profit_center_key"
+        relationship: belongs_to
+
+      - name: document_type
+        sql: "{CUBE}.doc_type_key = {document_type}.doc_type_key"
+        relationship: belongs_to
+
+    measures:
+      # Amount Measures
+      - name: amount_lc
+        title: Amount (Local Currency)
+        type: sum
+        sql: amount_lc
+        format: currency
+        description: Total amount in local currency
+
+      - name: amount_gc
+        title: Amount (Group Currency)
+        type: sum
+        sql: amount_gc
+        format: currency
+        description: Total amount in group currency
+
+      - name: amount_tc
+        title: Amount (Transaction Currency)
+        type: sum
+        sql: amount_tc
+        format: currency
+        description: Total amount in transaction currency
+
+      - name: debit_amount
+        title: Debit Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'S' THEN amount_lc ELSE 0 END"
+        format: currency
+        description: Total debit amount
+
+      - name: credit_amount
+        title: Credit Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'H' THEN ABS(amount_lc) ELSE 0 END"
+        format: currency
+        description: Total credit amount
+
+      - name: net_amount
+        title: Net Amount
+        type: sum
+        sql: "CASE WHEN debit_credit = 'S' THEN amount_lc ELSE -amount_lc END"
+        format: currency
+        description: Net amount (debit positive, credit negative)
+
+      # Count Measures
+      - name: line_item_count
+        title: Line Item Count
+        type: count
+        sql: gl_item_key
+        description: Number of line items
+
+      - name: document_count
+        title: Document Count
+        type: count_distinct
+        sql: document_number
+        description: Number of unique documents
+
+      # Cleared Items
+      - name: cleared_amount
+        title: Cleared Amount
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_cleared = true"
+        format: currency
+        description: Amount of cleared items
+
+      - name: open_amount
+        title: Open Amount
+        type: sum
+        sql: amount_lc
+        filters:
+          - sql: "{CUBE}.is_cleared = false"
+        format: currency
+        description: Amount of open items
+
+    dimensions:
+      - name: document_number
+        title: Document Number
+        sql: document_number
+        type: string
+
+      - name: line_item
+        title: Line Item
+        sql: line_item
+        type: number
+
+      - name: posting_date
+        title: Posting Date
+        sql: posting_date
+        type: time
+
+      - name: document_date
+        title: Document Date
+        sql: document_date
+        type: time
+
+      - name: entry_date
+        title: Entry Date
+        sql: entry_date
+        type: time
+
+      - name: reference
+        title: Reference
+        sql: reference
+        type: string
+
+      - name: assignment
+        title: Assignment
+        sql: assignment
+        type: string
+
+      - name: text
+        title: Item Text
+        sql: text
+        type: string
+
+      - name: debit_credit
+        title: Debit/Credit
+        sql: debit_credit
+        type: string
+        description: S=Debit, H=Credit
+
+      - name: currency_lc
+        title: Local Currency
+        sql: currency_lc
+        type: string
+
+      - name: currency_tc
+        title: Transaction Currency
+        sql: currency_tc
+        type: string
+
+      - name: is_cleared
+        title: Is Cleared
+        sql: is_cleared
+        type: boolean
+
+      - name: is_reversal
+        title: Is Reversal
+        sql: is_reversal
+        type: boolean
+
+      - name: trading_partner
+        title: Trading Partner
+        sql: trading_partner
+        type: string
+        description: Intercompany partner
+
+      - name: segment
+        title: Segment
+        sql: segment
+        type: string
+
+    segments:
+      - name: current_year
+        title: Current Fiscal Year
+        sql: "{fiscal_period}.fiscal_year = EXTRACT(YEAR FROM CURRENT_DATE)"
+
+      - name: debits_only
+        title: Debits Only
+        sql: "{CUBE}.debit_credit = 'S'"
+
+      - name: credits_only
+        title: Credits Only
+        sql: "{CUBE}.debit_credit = 'H'"
+
+      - name: intercompany
+        title: Intercompany Transactions
+        sql: "{CUBE}.trading_partner IS NOT NULL"
+
+    pre_aggregations:
+      - name: monthly_by_account
+        measures:
+          - amount_lc
+          - debit_amount
+          - credit_amount
+          - document_count
+        dimensions:
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+          - gl_account.gl_account
+          - company_code.company_code
+        time_dimension: posting_date
+        granularity: month
+        refresh_key:
+          every: 1 hour
+
+  # =============================================================
+  # GL BALANCES CUBE
+  # =============================================================
+
+  - name: gl_balances
+    title: GL Balances
+    description: |
+      Pre-aggregated GL account balances by period.
+      Optimized for balance sheet and P&L reporting.
+      Use for financial statements and period comparisons.
+
+    sql_table: fi_gold.fact_gl_balances
+
+    joins:
+      - name: company_code
+        sql: "{CUBE}.company_code_key = {company_code}.company_code_key"
+        relationship: belongs_to
+
+      - name: fiscal_period
+        sql: "{CUBE}.fiscal_period_key = {fiscal_period}.fiscal_period_key"
+        relationship: belongs_to
+
+      - name: gl_account
+        sql: "{CUBE}.gl_account_key = {gl_account}.gl_account_key"
+        relationship: belongs_to
+
+      - name: cost_center
+        sql: "{CUBE}.cost_center_key = {cost_center}.cost_center_key"
+        relationship: belongs_to
+
+      - name: profit_center
+        sql: "{CUBE}.profit_center_key = {profit_center}.profit_center_key"
+        relationship: belongs_to
+
+    measures:
+      # Opening Balances
+      - name: opening_balance
+        title: Opening Balance
+        type: sum
+        sql: opening_balance_lc
+        format: currency
+        description: Opening balance for period
+
+      - name: opening_balance_gc
+        title: Opening Balance (Group)
+        type: sum
+        sql: opening_balance_gc
+        format: currency
+        description: Opening balance in group currency
+
+      # Period Activity
+      - name: debit_amount
+        title: Period Debits
+        type: sum
+        sql: debit_amount_lc
+        format: currency
+        description: Total debits in period
+
+      - name: credit_amount
+        title: Period Credits
+        type: sum
+        sql: credit_amount_lc
+        format: currency
+        description: Total credits in period
+
+      - name: period_activity
+        title: Period Activity
+        type: number
+        sql: "{debit_amount} - {credit_amount}"
+        format: currency
+        description: Net period activity (debit - credit)
+
+      # Closing Balances
+      - name: closing_balance
+        title: Closing Balance
+        type: sum
+        sql: closing_balance_lc
+        format: currency
+        description: Closing balance for period
+
+      - name: closing_balance_gc
+        title: Closing Balance (Group)
+        type: sum
+        sql: closing_balance_gc
+        format: currency
+        description: Closing balance in group currency
+
+      # Transaction Count
+      - name: transaction_count
+        title: Transaction Count
+        type: sum
+        sql: transaction_count
+        description: Number of transactions
+
+      # Balance Sheet specific
+      - name: assets
+        title: Total Assets
+        type: sum
+        sql: closing_balance_lc
+        filters:
+          - sql: "{gl_account}.account_type = 'Asset'"
+        format: currency
+
+      - name: liabilities
+        title: Total Liabilities
+        type: sum
+        sql: closing_balance_lc
+        filters:
+          - sql: "{gl_account}.account_type = 'Liability'"
+        format: currency
+
+      - name: equity
+        title: Total Equity
+        type: sum
+        sql: closing_balance_lc
+        filters:
+          - sql: "{gl_account}.account_type = 'Equity'"
+        format: currency
+
+      # P&L specific
+      - name: revenue
+        title: Revenue
+        type: sum
+        sql: "ABS(closing_balance_lc)"
+        filters:
+          - sql: "{gl_account}.account_type = 'Revenue'"
+        format: currency
+
+      - name: expenses
+        title: Expenses
+        type: sum
+        sql: closing_balance_lc
+        filters:
+          - sql: "{gl_account}.account_type = 'Expense'"
+        format: currency
+
+      - name: net_income
+        title: Net Income
+        type: number
+        sql: "{revenue} - {expenses}"
+        format: currency
+        description: Revenue minus expenses
+
+    dimensions:
+      - name: balance_key
+        title: Balance Key
+        sql: balance_key
+        type: number
+        primary_key: true
+        shown: false
+
+    segments:
+      - name: balance_sheet_accounts
+        title: Balance Sheet Accounts
+        sql: "{gl_account}.is_balance_sheet = true"
+
+      - name: pl_accounts
+        title: P&L Accounts
+        sql: "{gl_account}.is_pl_account = true"
+
+      - name: current_period
+        title: Current Period
+        sql: "{fiscal_period}.is_current_period = true"
+
+    pre_aggregations:
+      - name: balances_by_fs_item
+        measures:
+          - closing_balance
+          - opening_balance
+          - debit_amount
+          - credit_amount
+        dimensions:
+          - fiscal_period.fiscal_year
+          - fiscal_period.fiscal_period_num
+          - gl_account.fs_hierarchy_l1
+          - gl_account.fs_hierarchy_l2
+          - company_code.company_code
+        refresh_key:
+          every: 1 hour

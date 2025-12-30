@@ -1,0 +1,333 @@
+semantic_models:
+  # =============================================================
+  # FIXED ASSETS SEMANTIC MODEL
+  # =============================================================
+
+  - name: fixed_assets
+    title: Fixed Asset Analysis
+    description: |
+      Unified semantic model for fixed asset analysis.
+      Combines asset master data with valuations, depreciation,
+      and transaction history for comprehensive asset management.
+
+    table: fi_gold.fact_asset_balances
+
+    entities:
+      - name: asset_balance
+        type: primary
+        keys:
+          - balance_key
+
+      - name: asset
+        type: foreign
+        keys:
+          - asset_key
+        join:
+          to: fi_gold.dim_asset
+          on: asset_key = asset_key
+
+      - name: company
+        type: foreign
+        keys:
+          - company_code_key
+        join:
+          to: fi_gold.dim_company_code
+          on: company_code_key = company_code_key
+
+      - name: period
+        type: foreign
+        keys:
+          - fiscal_period_key
+        join:
+          to: fi_gold.dim_fiscal_period
+          on: fiscal_period_key = fiscal_period_key
+
+    measures:
+      # Value Measures
+      - name: acquisition_value
+        title: Acquisition Value
+        description: Total capitalized/acquisition cost
+        type: sum
+        expr: acquisition_value
+        format: currency
+        tags: [assets, acquisition]
+
+      - name: accumulated_depreciation
+        title: Accumulated Depreciation
+        description: Total depreciation to date
+        type: sum
+        expr: accumulated_depreciation
+        format: currency
+        tags: [assets, depreciation]
+
+      - name: net_book_value
+        title: Net Book Value
+        description: Current net book value (AV - AD)
+        type: sum
+        expr: net_book_value
+        format: currency
+        tags: [assets, nbv, kpi]
+
+      - name: gross_book_value
+        title: Gross Book Value
+        description: Acquisition value plus revaluations
+        type: sum
+        expr: acquisition_value + revaluation_value
+        format: currency
+        tags: [assets, gbv]
+
+      - name: revaluation_amount
+        title: Revaluation Amount
+        description: Cumulative revaluations
+        type: sum
+        expr: revaluation_value
+        format: currency
+        tags: [assets, revaluation]
+
+      # Period Activity
+      - name: period_acquisitions
+        title: Period Acquisitions
+        description: Acquisitions in the period
+        type: sum
+        expr: acquisition_value_period
+        format: currency
+        tags: [assets, activity]
+
+      - name: period_depreciation
+        title: Period Depreciation
+        description: Depreciation expense in period
+        type: sum
+        expr: depreciation_period
+        format: currency
+        tags: [assets, depreciation, expense]
+
+      - name: period_retirements
+        title: Period Retirements
+        description: Asset retirements in period
+        type: sum
+        expr: retirement_value_period
+        format: currency
+        tags: [assets, activity]
+
+      - name: period_transfers
+        title: Period Transfers
+        description: Asset transfers in period
+        type: sum
+        expr: transfer_value_period
+        format: currency
+        tags: [assets, activity]
+
+      # Counts
+      - name: asset_count
+        title: Asset Count
+        description: Number of assets
+        type: count_distinct
+        expr: asset.asset_number
+        tags: [assets, count]
+
+      - name: active_asset_count
+        title: Active Asset Count
+        description: Number of active (non-retired) assets
+        type: count_distinct
+        expr: "CASE WHEN asset.is_active THEN asset.asset_number END"
+        tags: [assets, count]
+
+      - name: retired_asset_count
+        title: Retired Asset Count
+        description: Number of retired assets
+        type: count_distinct
+        expr: "CASE WHEN asset.is_retired THEN asset.asset_number END"
+        tags: [assets, count]
+
+      # Ratios
+      - name: depreciation_rate
+        title: Depreciation Rate %
+        description: Accumulated depreciation as % of acquisition value
+        type: derived
+        expr: "accumulated_depreciation * 100.0 / NULLIF(acquisition_value, 0)"
+        format: percent
+        tags: [assets, kpi]
+
+      - name: nbv_ratio
+        title: NBV Ratio %
+        description: Net book value as % of acquisition value
+        type: derived
+        expr: "net_book_value * 100.0 / NULLIF(acquisition_value, 0)"
+        format: percent
+        tags: [assets, kpi]
+
+      - name: avg_acquisition_value
+        title: Avg Acquisition Value
+        description: Average acquisition value per asset
+        type: derived
+        expr: "acquisition_value / NULLIF(asset_count, 0)"
+        format: currency
+        tags: [assets, avg]
+
+      - name: avg_net_book_value
+        title: Avg Net Book Value
+        description: Average NBV per asset
+        type: derived
+        expr: "net_book_value / NULLIF(asset_count, 0)"
+        format: currency
+        tags: [assets, avg]
+
+      - name: avg_remaining_life
+        title: Avg Remaining Life (Months)
+        description: Average remaining useful life
+        type: avg
+        expr: remaining_life_months
+        tags: [assets, kpi]
+
+    dimensions:
+      - name: depreciation_area
+        title: Depreciation Area
+        type: string
+        expr: depreciation_area
+
+      - name: currency
+        title: Currency
+        type: string
+        expr: currency
+
+      # Asset dimensions
+      - name: asset_number
+        title: Asset Number
+        type: string
+        entity: asset
+        expr: asset_number
+
+      - name: asset_description
+        title: Asset Description
+        type: string
+        entity: asset
+        expr: description
+
+      - name: asset_class
+        title: Asset Class
+        type: string
+        entity: asset
+        expr: asset_class
+
+      - name: asset_class_name
+        title: Asset Class Name
+        type: string
+        entity: asset
+        expr: asset_class_name
+
+      - name: cost_center
+        title: Cost Center
+        type: string
+        entity: asset
+        expr: cost_center
+
+      - name: profit_center
+        title: Profit Center
+        type: string
+        entity: asset
+        expr: profit_center
+
+      - name: plant
+        title: Plant/Location
+        type: string
+        entity: asset
+        expr: plant
+
+      - name: location
+        title: Location
+        type: string
+        entity: asset
+        expr: location
+
+      - name: capitalization_date
+        title: Capitalization Date
+        type: time
+        entity: asset
+        expr: capitalization_date
+
+      - name: acquisition_date
+        title: Acquisition Date
+        type: time
+        entity: asset
+        expr: acquisition_date
+
+      - name: useful_life_years
+        title: Useful Life (Years)
+        type: number
+        entity: asset
+        expr: useful_life_years
+
+      - name: is_active
+        title: Is Active
+        type: boolean
+        entity: asset
+        expr: is_active
+
+      - name: is_retired
+        title: Is Retired
+        type: boolean
+        entity: asset
+        expr: is_retired
+
+      - name: retirement_date
+        title: Retirement Date
+        type: time
+        entity: asset
+        expr: retirement_date
+
+      # Company dimensions
+      - name: company_code
+        title: Company Code
+        type: string
+        entity: company
+        expr: company_code
+
+      - name: company_name
+        title: Company Name
+        type: string
+        entity: company
+        expr: company_name
+
+      # Period dimensions
+      - name: fiscal_year
+        title: Fiscal Year
+        type: number
+        entity: period
+        expr: fiscal_year
+
+      - name: fiscal_period
+        title: Fiscal Period
+        type: number
+        entity: period
+        expr: fiscal_period
+
+      - name: period_name
+        title: Period Name
+        type: string
+        entity: period
+        expr: period_name
+
+    segments:
+      - name: active_assets
+        title: Active Assets
+        sql: "{asset}.is_active = true"
+
+      - name: retired_assets
+        title: Retired Assets
+        sql: "{asset}.is_retired = true"
+
+      - name: fully_depreciated
+        title: Fully Depreciated
+        sql: "{CUBE}.net_book_value <= 0"
+
+      - name: tangible_assets
+        title: Tangible Assets
+        sql: "{asset}.asset_class IN ('Land', 'Buildings', 'Machinery', 'Vehicles', 'Equipment')"
+
+      - name: intangible_assets
+        title: Intangible Assets
+        sql: "{asset}.asset_class IN ('Software', 'Patents', 'Licenses', 'Goodwill')"
+
+      - name: current_year_acquisitions
+        title: Current Year Acquisitions
+        sql: "EXTRACT(YEAR FROM {asset}.capitalization_date) = EXTRACT(YEAR FROM CURRENT_DATE)"

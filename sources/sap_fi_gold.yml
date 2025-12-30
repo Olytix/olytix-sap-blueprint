@@ -1,0 +1,407 @@
+version: 2
+
+sources:
+  - name: fi_gold
+    description: |
+      SAP FI Gold Layer - Finance module analytics-ready data.
+      Contains cleaned and transformed data from SAP ECC/S4HANA
+      Financial Accounting (FI) module.
+    database: olytixiq
+    schema: fi_gold
+
+    tables:
+      # =============================================================
+      # DIMENSION TABLES - Common across all FI sub-modules
+      # =============================================================
+
+      - name: dim_company_code
+        description: Company code master data with fiscal year variants
+        columns:
+          - name: company_code_key
+            description: Surrogate key
+          - name: company_code
+            description: SAP company code (BUKRS)
+          - name: company_name
+            description: Company name
+          - name: country_code
+            description: Country key
+          - name: currency
+            description: Local currency (WAERS)
+          - name: fiscal_year_variant
+            description: Fiscal year variant (PERIV)
+          - name: chart_of_accounts
+            description: Chart of accounts (KTOPL)
+          - name: credit_control_area
+            description: Credit control area
+          - name: is_active
+            description: Active flag
+
+      - name: dim_fiscal_period
+        description: Fiscal period dimension with calendar mapping
+        columns:
+          - name: fiscal_period_key
+            description: Surrogate key (YYYYPP format)
+          - name: fiscal_year
+            description: Fiscal year (GJAHR)
+          - name: fiscal_period
+            description: Fiscal period (MONAT)
+          - name: period_name
+            description: Period name (e.g., January 2024)
+          - name: period_start_date
+            description: Period start date
+          - name: period_end_date
+            description: Period end date
+          - name: quarter
+            description: Fiscal quarter
+          - name: half_year
+            description: H1 or H2
+          - name: is_closing_period
+            description: Special closing period flag
+          - name: is_current_period
+            description: Current period flag
+          - name: is_open
+            description: Period open for posting flag
+
+      - name: dim_gl_account
+        description: General ledger chart of accounts master
+        columns:
+          - name: gl_account_key
+            description: Surrogate key
+          - name: gl_account
+            description: GL account number (SAKNR)
+          - name: gl_account_name
+            description: Account short text
+          - name: gl_account_long_text
+            description: Account long text
+          - name: account_type
+            description: Account type (Asset/Liability/Revenue/Expense)
+          - name: account_group
+            description: Account group (KTOKS)
+          - name: fs_item
+            description: Financial statement item
+          - name: fs_item_hierarchy_l1
+            description: FS hierarchy level 1
+          - name: fs_item_hierarchy_l2
+            description: FS hierarchy level 2
+          - name: fs_item_hierarchy_l3
+            description: FS hierarchy level 3
+          - name: is_balance_sheet
+            description: Balance sheet account flag
+          - name: is_pl_account
+            description: P&L account flag
+          - name: is_reconciliation
+            description: Reconciliation account flag
+          - name: reconciliation_type
+            description: Recon type (Customer/Vendor/Asset)
+          - name: currency_type
+            description: Only local currency or also foreign
+          - name: is_blocked
+            description: Blocked for posting flag
+
+      - name: dim_cost_center
+        description: Cost center master data
+        columns:
+          - name: cost_center_key
+            description: Surrogate key
+          - name: cost_center
+            description: Cost center number (KOSTL)
+          - name: cost_center_name
+            description: Cost center description
+          - name: controlling_area
+            description: Controlling area (KOKRS)
+          - name: company_code
+            description: Company code
+          - name: cost_center_category
+            description: Cost center category
+          - name: hierarchy_area
+            description: Standard hierarchy area
+          - name: hierarchy_l1
+            description: Hierarchy level 1
+          - name: hierarchy_l2
+            description: Hierarchy level 2
+          - name: hierarchy_l3
+            description: Hierarchy level 3
+          - name: profit_center
+            description: Profit center
+          - name: responsible_person
+            description: Person responsible
+          - name: valid_from
+            description: Valid from date
+          - name: valid_to
+            description: Valid to date
+          - name: is_active
+            description: Active flag
+
+      - name: dim_profit_center
+        description: Profit center master data
+        columns:
+          - name: profit_center_key
+            description: Surrogate key
+          - name: profit_center
+            description: Profit center number (PRCTR)
+          - name: profit_center_name
+            description: Profit center description
+          - name: controlling_area
+            description: Controlling area
+          - name: company_code
+            description: Company code
+          - name: hierarchy_area
+            description: Standard hierarchy area
+          - name: hierarchy_l1
+            description: Hierarchy level 1
+          - name: hierarchy_l2
+            description: Hierarchy level 2
+          - name: segment
+            description: Segment for segment reporting
+          - name: responsible_person
+            description: Person responsible
+          - name: is_active
+            description: Active flag
+
+      - name: dim_business_area
+        description: Business area master data
+        columns:
+          - name: business_area_key
+            description: Surrogate key
+          - name: business_area
+            description: Business area code (GSBER)
+          - name: business_area_name
+            description: Business area description
+
+      - name: dim_document_type
+        description: FI document types
+        columns:
+          - name: doc_type_key
+            description: Surrogate key
+          - name: document_type
+            description: Document type (BLART)
+          - name: document_type_name
+            description: Document type description
+          - name: account_type
+            description: Account type allowed
+          - name: is_reversal_type
+            description: Reversal document type flag
+          - name: number_range
+            description: Number range
+
+      # =============================================================
+      # ACCOUNTS RECEIVABLE (AR) DIMENSIONS
+      # =============================================================
+
+      - name: dim_customer
+        description: Customer master data (FI view)
+        columns:
+          - name: customer_key
+            description: Surrogate key
+          - name: customer_id
+            description: Customer number (KUNNR)
+          - name: customer_name
+            description: Customer name
+          - name: customer_name2
+            description: Customer name 2
+          - name: country_code
+            description: Country key
+          - name: country_name
+            description: Country name
+          - name: region
+            description: Region/State
+          - name: city
+            description: City
+          - name: postal_code
+            description: Postal code
+          - name: street
+            description: Street address
+          - name: industry_code
+            description: Industry key
+          - name: industry_name
+            description: Industry description
+          - name: account_group
+            description: Customer account group
+          - name: payment_terms
+            description: Default payment terms
+          - name: credit_limit
+            description: Credit limit
+          - name: risk_category
+            description: Credit risk category
+          - name: reconciliation_account
+            description: Reconciliation GL account
+          - name: is_one_time
+            description: One-time customer flag
+          - name: is_blocked
+            description: Blocked flag
+          - name: created_date
+            description: Creation date
+          - name: is_current
+            description: Current record (SCD2)
+
+      - name: dim_payment_terms
+        description: Payment terms master data
+        columns:
+          - name: payment_terms_key
+            description: Surrogate key
+          - name: payment_terms
+            description: Payment terms code (ZTERM)
+          - name: payment_terms_name
+            description: Payment terms description
+          - name: net_days
+            description: Net payment days
+          - name: discount_days_1
+            description: Cash discount days 1
+          - name: discount_percent_1
+            description: Cash discount percent 1
+          - name: discount_days_2
+            description: Cash discount days 2
+          - name: discount_percent_2
+            description: Cash discount percent 2
+
+      # =============================================================
+      # ACCOUNTS PAYABLE (AP) DIMENSIONS
+      # =============================================================
+
+      - name: dim_vendor
+        description: Vendor master data (FI view)
+        columns:
+          - name: vendor_key
+            description: Surrogate key
+          - name: vendor_id
+            description: Vendor number (LIFNR)
+          - name: vendor_name
+            description: Vendor name
+          - name: vendor_name2
+            description: Vendor name 2
+          - name: country_code
+            description: Country key
+          - name: country_name
+            description: Country name
+          - name: region
+            description: Region/State
+          - name: city
+            description: City
+          - name: postal_code
+            description: Postal code
+          - name: street
+            description: Street address
+          - name: industry_code
+            description: Industry key
+          - name: account_group
+            description: Vendor account group
+          - name: payment_terms
+            description: Default payment terms
+          - name: payment_method
+            description: Default payment method
+          - name: reconciliation_account
+            description: Reconciliation GL account
+          - name: withholding_tax_code
+            description: Withholding tax code
+          - name: is_one_time
+            description: One-time vendor flag
+          - name: is_blocked
+            description: Blocked flag
+          - name: created_date
+            description: Creation date
+          - name: is_current
+            description: Current record (SCD2)
+
+      # =============================================================
+      # FIXED ASSETS (FA) DIMENSIONS
+      # =============================================================
+
+      - name: dim_asset
+        description: Fixed asset master data
+        columns:
+          - name: asset_key
+            description: Surrogate key
+          - name: asset_number
+            description: Main asset number (ANLN1)
+          - name: asset_subnumber
+            description: Asset sub-number (ANLN2)
+          - name: asset_class
+            description: Asset class (ANLKL)
+          - name: asset_class_name
+            description: Asset class description
+          - name: company_code
+            description: Company code
+          - name: description
+            description: Asset description
+          - name: description2
+            description: Additional description
+          - name: serial_number
+            description: Serial number
+          - name: inventory_number
+            description: Inventory number
+          - name: quantity
+            description: Quantity
+          - name: unit_of_measure
+            description: Unit of measure
+          - name: cost_center
+            description: Responsible cost center
+          - name: profit_center
+            description: Profit center
+          - name: plant
+            description: Plant/Location
+          - name: location
+            description: Asset location
+          - name: room
+            description: Room number
+          - name: capitalization_date
+            description: Capitalization date
+          - name: acquisition_date
+            description: First acquisition date
+          - name: useful_life_years
+            description: Useful life in years
+          - name: depreciation_start_date
+            description: Depreciation start date
+          - name: planned_retirement_date
+            description: Planned retirement date
+          - name: is_active
+            description: Active asset flag
+          - name: is_retired
+            description: Retired flag
+          - name: retirement_date
+            description: Actual retirement date
+
+      - name: dim_asset_class
+        description: Asset class master data
+        columns:
+          - name: asset_class_key
+            description: Surrogate key
+          - name: asset_class
+            description: Asset class code
+          - name: asset_class_name
+            description: Asset class description
+          - name: chart_of_depreciation
+            description: Chart of depreciation
+          - name: account_determination
+            description: Account determination key
+          - name: number_range
+            description: Number range for assets
+          - name: asset_category
+            description: Category (Tangible/Intangible/Financial)
+          - name: depreciation_key
+            description: Default depreciation key
+          - name: useful_life
+            description: Default useful life
+          - name: gl_account_acquisition
+            description: GL account for acquisition
+          - name: gl_account_depreciation
+            description: GL account for accumulated depreciation
+          - name: gl_account_expense
+            description: GL account for depreciation expense
+
+      - name: dim_depreciation_area
+        description: Depreciation area configuration
+        columns:
+          - name: dep_area_key
+            description: Surrogate key
+          - name: depreciation_area
+            description: Depreciation area code (AFESSION)
+          - name: depreciation_area_name
+            description: Description
+          - name: chart_of_depreciation
+            description: Chart of depreciation
+          - name: depreciation_type
+            description: Type (Book/Tax/Management)
+          - name: posting_indicator
+            description: Posts to GL flag
+          - name: currency_type
+            description: Currency type (local/group)
